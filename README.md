@@ -393,91 +393,38 @@ func taskCompleted() {
 
 ### Hooks
 
-Use different presets for different events. Add to `~/.claude/settings.json`:
+[`hooks/confetti_hook.py`](hooks/confetti_hook.py) drives both hooks. Install it:
+
+```bash
+mkdir -p ~/.claude/hooks
+curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
+chmod +x ~/.claude/hooks/confetti_hook.py
+```
+
+Then add to `~/.claude/settings.json`:
 
 ```json
 {
   "hooks": {
     "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "(~/.local/bin/confetti &) 2>/dev/null"
-          }
-        ]
-      }
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py stop" }] }
     ],
     "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/blizzard-hook.sh"
-          }
-        ]
-      }
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py permission" }] }
     ]
   }
 }
 ```
 
-`Stop` fires the default cannons when Claude finishes a task. `PermissionRequest` starts a blizzard while you review. Snow piles up; sweep it with your mouse.
+- **Stop**: confetti when Claude finishes a turn that took at least 30 seconds. Quick replies, subagents and headless runs (`claude -p`, SDK scripts, background classifiers) are skipped, and only one burst plays at a time across sessions.
+- **PermissionRequest**: snow while Claude waits for you. It stops as soon as you answer (the session's transcript changes) and ends on its own after ~12 s. Each session gets its own, so answering in one session doesn't end another's.
+- Pick other presets with a second argument: `confetti_hook.py stop fireworks`, `confetti_hook.py permission blizzard`.
+- No sounds of its own; Claude Code's notification is the sound. (Hooks have no terminal, so `printf '\a'` from a hook never rings.)
+- Effects start as launchd jobs, because Claude Code can kill a hook's child processes when the hook exits. Set `CONFETTI_BIN` if confetti isn't in `~/.local/bin`, on `PATH`, or in Homebrew's bin.
 
-#### Blizzard hook script
+How it tells sessions apart: interactive sessions write `"entrypoint": "cli"` into their transcript and headless ones write `"sdk-cli"`. The hook reads the transcript's tail and the time of your last prompt (~0.1 s even on large transcripts).
 
-The hook above calls a wrapper script. It pulls the transcript path from the hook JSON and passes it to `--stop-on-modify`, so the blizzard melts on its own when you approve or deny.
-
-Create `~/.claude/hooks/blizzard-hook.sh`:
-
-```bash
-#!/bin/bash
-# Blizzard hook for Claude Code PermissionRequest events.
-# Uses launchd to launch confetti outside the hook's process tree —
-# Claude Code's sandbox kills direct child processes when the hook exits.
-TRANSCRIPT_PATH=$(jq -r '.transcript_path // empty')
-printf '\a'
-afplay /System/Library/Sounds/Funk.aiff &
-
-PLIST_LABEL="com.confetti.blizzard"
-PLIST_PATH="/tmp/${PLIST_LABEL}.plist"
-
-launchctl remove "$PLIST_LABEL" 2>/dev/null
-
-CONFETTI="$HOME/.local/bin/confetti"
-if [ -n "$TRANSCRIPT_PATH" ]; then
-    ARGS="<string>$CONFETTI</string><string>-p</string><string>blizzard</string><string>--stop-on-modify</string><string>$TRANSCRIPT_PATH</string>"
-else
-    ARGS="<string>$CONFETTI</string><string>-p</string><string>blizzard</string><string>-d</string><string>30</string>"
-fi
-
-cat > "$PLIST_PATH" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>${PLIST_LABEL}</string>
-    <key>ProgramArguments</key>
-    <array>
-        ${ARGS}
-    </array>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <false/>
-</dict>
-</plist>
-EOF
-
-launchctl load "$PLIST_PATH"
-```
-
-```bash
-chmod +x ~/.claude/hooks/blizzard-hook.sh
-```
-
-If you have multiple Claude Code sessions running, each permission request adds a new colored snow layer to the same blizzard instead of spawning a second process. See [multi-session escalation](#multi-session-escalation).
+With the `blizzard` preset, multiple sessions add colored snow layers to one shared blizzard instead of each opening their own. See [multi-session escalation](#multi-session-escalation).
 
 ### Skill
 
@@ -625,28 +572,30 @@ Suggest these options and let the user pick any combination:
 
 ### Hook format (Claude Code)
 
-Hook command format: `(~/.local/bin/confetti -p <preset> &) 2>/dev/null` (omit `-p` for default).
+Install the hook script, then point both hooks at it with the user's presets as the second argument (omit it for the defaults: cannons on Stop, `snow` on PermissionRequest):
 
-Hooks go in `~/.claude/settings.json`:
+```bash
+mkdir -p ~/.claude/hooks
+curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
+chmod +x ~/.claude/hooks/confetti_hook.py
+```
+
+Hooks go in `~/.claude/settings.json` (merge with any existing hooks; don't replace them):
 
 ```json
 {
   "hooks": {
     "Stop": [
-      {
-        "hooks": [{ "type": "command", "command": "(~/.local/bin/confetti &) 2>/dev/null" }]
-      }
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py stop <preset>" }] }
     ],
     "PermissionRequest": [
-      {
-        "hooks": [{ "type": "command", "command": "(~/.local/bin/confetti -p snow &) 2>/dev/null" }]
-      }
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py permission <preset>" }] }
     ]
   }
 }
 ```
 
-Replace preset names based on the user's answers above. Available hook events: `Stop` (task finished), `PermissionRequest` (needs input), `SessionStart`, `PreCompact`, `SessionEnd`.
+The script skips headless/SDK sessions, subagents and turns under 30 seconds, plays one burst at a time, and starts effects through launchd so they outlive the hook. See [Hooks](#hooks).
 
 ### Step 3: Test
 

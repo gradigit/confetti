@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `hooks/confetti_hook.py`: one script for the Claude Code `Stop` and `PermissionRequest` hooks,
+  replacing the inline Stop command and `blizzard-hook.sh` in the README.
+  - Skips headless/SDK sessions (transcript `entrypoint` is `sdk-cli`, not `cli`), subagents
+    (`agent_id`), and turns under 30 seconds; plays one burst at a time across sessions.
+  - One launchd job per session for the permission effect, so a second session's request no longer
+    ends the first session's snow (both used the same job label before).
+  - Plists written with `plistlib`, so transcript paths containing `&` or `<` no longer break the job.
+  - No own sounds: hooks have no controlling terminal, so the old `printf '\a'` never rang.
+
 ## [1.3.2] - 2026-11-28
 
 ### Fixed

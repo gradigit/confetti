@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Confetti and snow for Claude Code hooks.
+
+    confetti_hook.py stop [preset]        Stop hook: confetti when a turn of real work finishes
+    confetti_hook.py permission [preset]  PermissionRequest hook: snow while Claude waits for you
+
+Presets default to the cannons (`stop`) and `snow` (`permission`). Install:
+
+    mkdir -p ~/.claude/hooks
+    curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
+    chmod +x ~/.claude/hooks/confetti_hook.py
+
+then point the hooks in ~/.claude/settings.json at it (see the README).
+
+Rules:
+- Interactive sessions only. Headless / SDK runs (`claude -p`, classifiers, agent harnesses) write
+  `"entrypoint": "sdk-cli"` in their transcript; interactive ones write `"cli"`. Anything else is skipped.
+- Stop: skipped for subagents (`agent_id` set), stop-hook continuations, turns shorter than
+  MIN_TURN_SECONDS, and while another burst is still on screen (one at a time across sessions).
+- Permission: one effect per session, so one session's request doesn't end another session's.
+  It stops when the transcript changes (you answered); `snow` also ends on its own after ~12 s.
+- No sounds of its own: Claude Code's own notification is the sound. (Hooks have no terminal,
+  so a `printf '\\a'` bell from a hook never rings.)
+
+Effects are started as launchd jobs: hook child processes can be killed when the hook exits.
+"""
+import json
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+JOB_DIR = os.path.expanduser("~/.cache/confetti-hooks")
+BURST_LABEL = "com.confetti.burst"
+SNOW_PREFIX = "com.confetti.snow."
+MIN_TURN_SECONDS = 30
+TAIL_BYTES = 4 << 20
+
+
+def confetti_binary():
+    """Absolute path to confetti (launchd jobs don't get the shell's PATH)."""
+    candidates = [os.environ.get("CONFETTI_BIN"), os.path.expanduser("~/.local/bin/confetti"),
+                  shutil.which("confetti"), "/opt/homebrew/bin/confetti", "/usr/local/bin/confetti"]
+    for c in candidates:
+        if c and os.access(c, os.X_OK):
+            return c
+    return None
+
+
+def transcript_rows(path):
+    """Rows from the end of the transcript, newest last."""
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            f.seek(max(0, size - TAIL_BYTES))
+            data = f.read()
+    except OSError:
+        return []
+    rows = []
+    for line in data.splitlines()[1 if size > TAIL_BYTES else 0:]:   # first line may be cut
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            pass
+    return rows
+
+
+def entrypoint(rows):
+    for r in reversed(rows):
+        if r.get("entrypoint"):
+            return r["entrypoint"]
+    return None
+
+
+def is_prompt(r):
+    """A user message that starts a turn (not a tool result, meta line or subagent line)."""
+    if r.get("type") != "user" or r.get("isMeta") or r.get("isSidechain"):
+        return False
+    content = (r.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return not content.startswith(("<local-command", "<command-name>"))
+    if isinstance(content, list):
+        types = {c.get("type") for c in content if isinstance(c, dict)}
+        return "tool_result" not in types and bool(types & {"text", "image"})
+    return False
+
+
+def turn_seconds(rows):
+    for r in reversed(rows):
+        if is_prompt(r) and r.get("timestamp"):
+            start = datetime.fromisoformat(r["timestamp"].replace("Z", "+00:00"))
+            return (datetime.now(timezone.utc) - start).total_seconds()
+    return None
+
+
+def job_pid(label):
+    """PID of a running launchd job, 0 if loaded but finished, None if not loaded."""
+    out = subprocess.run(["launchctl", "list", label], capture_output=True, text=True)
+    if out.returncode != 0:
+        return None
+    m = re.search(r'"PID" = (\d+);', out.stdout)
+    return int(m.group(1)) if m else 0
+
+
+def start_job(label, args):
+    os.makedirs(JOB_DIR, exist_ok=True)
+    path = os.path.join(JOB_DIR, label + ".plist")
+    subprocess.run(["launchctl", "remove", label], capture_output=True)
+    with open(path, "wb") as f:   # plistlib escapes paths with & or < safely
+        plistlib.dump({"Label": label, "ProgramArguments": args, "RunAtLoad": True, "KeepAlive": False}, f)
+    subprocess.run(["launchctl", "load", path], capture_output=True)
+
+
+def clean_finished_snow():
+    """Unload per-session jobs that already ended, so labels don't pile up across sessions."""
+    out = subprocess.run(["launchctl", "list"], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[2].startswith(SNOW_PREFIX) and parts[0] == "-":
+            subprocess.run(["launchctl", "remove", parts[2]], capture_output=True)
+            try:
+                os.remove(os.path.join(JOB_DIR, parts[2] + ".plist"))
+            except OSError:
+                pass
+
+
+def main():
+    mode = sys.argv[1] if len(sys.argv) > 1 else ""
+    preset = sys.argv[2] if len(sys.argv) > 2 else None
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        return
+    confetti = confetti_binary()
+    transcript = event.get("transcript_path") or ""
+    rows = transcript_rows(transcript) if transcript else []
+    if not confetti or entrypoint(rows) != "cli":
+        return
+
+    if mode == "stop":
+        if event.get("agent_id") or event.get("stop_hook_active"):
+            return
+        secs = turn_seconds(rows)
+        if secs is None or secs < MIN_TURN_SECONDS:
+            return
+        if job_pid(BURST_LABEL):
+            return                      # a burst is still on screen
+        start_job(BURST_LABEL, [confetti] + (["-p", preset] if preset else []))
+
+    elif mode == "permission":
+        clean_finished_snow()
+        session = re.sub(r"[^A-Za-z0-9_-]", "", event.get("session_id") or "") or "unknown"
+        start_job(SNOW_PREFIX + session, [confetti, "-p", preset or "snow", "--stop-on-modify", transcript])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass                            # never block or fail a Claude Code turn

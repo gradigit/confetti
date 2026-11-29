@@ -1,8 +1,8 @@
-last_synced: "2026-11-20"
+last_synced: "2026-11-29"
 docs:
   - path: README.md
     type: readme
-    last_updated: "2026-11-20"
+    last_updated: "2026-11-29"
     references:
       - Sources/ConfettiKit/ConfettiConfig.swift
       - Sources/ConfettiKit/BurstParameters.swift
@@ -12,9 +12,10 @@ docs:
       - Sources/confetti/main.swift
       - Sources/confetti/ConfigFile.swift
       - Package.swift
+      - hooks/confetti_hook.py
   - path: CLAUDE.md
     type: project-instructions
-    last_updated: "2026-11-20"
+    last_updated: "2026-11-29"
     references:
       - Sources/ConfettiKit/ConfettiConfig.swift
       - Sources/ConfettiKit/BurstParameters.swift
@@ -27,7 +28,7 @@ docs:
       - Sources/benchmark/main.swift
   - path: CHANGELOG.md
     type: changelog
-    last_updated: "2026-11-20"
+    last_updated: "2026-11-29"
     references:
       - Sources/ConfettiKit/ConfettiConfig.swift
       - Sources/ConfettiKit/ConfettiController.swift
