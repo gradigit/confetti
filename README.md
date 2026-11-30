@@ -10,6 +10,8 @@ Inspired by [Raycast's confetti](https://raycast.com), which only fires on one d
 
 https://github.com/user-attachments/assets/ab8bb451-376f-4753-b5f8-29f6e2e51c18
 
+**New in 1.4.0** -- `confetti -p pop`: a little burst fired from your mouse cursor, on that screen only. Less distracting than the full cannons, still hard to miss. Rotates through three firing effects.
+
 **New in 1.3.x** -- confetti that moves like paper: air drag, sway, and a flip with a darker back as each piece turns over. It runs entirely in the system's Core Animation emitter, so the app does no work while it plays.
 
 **1.2.0** added the blizzard preset. Snow piles up, you sweep it away. Runs as a singleton when triggered by Claude Code hooks, so multiple sessions layer different colors of snow instead of fighting over the screen.
@@ -45,7 +47,7 @@ brew install gradigit/tap/confetti
 Grab the universal binary from [GitHub Releases](https://github.com/gradigit/confetti/releases/latest):
 
 ```bash
-curl -sL https://github.com/gradigit/confetti/releases/latest/download/confetti-1.3.2.tar.gz | tar xz
+curl -sL https://github.com/gradigit/confetti/releases/latest/download/confetti-1.4.0.tar.gz | tar xz
 mkdir -p ~/.local/bin
 mv confetti ~/.local/bin/
 ```
@@ -67,7 +69,7 @@ Add to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/gradigit/confetti.git", from: "1.3.2")
+    .package(url: "https://github.com/gradigit/confetti.git", from: "1.4.0")
 ]
 ```
 
@@ -513,11 +515,11 @@ Add a "Run Shell Script" action to any workflow:
 brew install gradigit/tap/confetti
 
 # Or direct download
-curl -sL https://github.com/gradigit/confetti/releases/latest/download/confetti-1.3.2.tar.gz | tar xz
+curl -sL https://github.com/gradigit/confetti/releases/latest/download/confetti-1.4.0.tar.gz | tar xz
 mkdir -p ~/.local/bin && mv confetti ~/.local/bin/
 ```
 
-Verify: `confetti --version` should print `confetti 1.3.2`.
+Verify: `confetti --version` should print `confetti 1.4.0`.
 
 ### Step 2: Setup wizard
 

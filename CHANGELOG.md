@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.4.0] - unreleased
+## [1.4.0] - 2026-12-01
 
 ### Added
 - `pop` preset: a small burst fired from the mouse cursor, on the cursor's screen only, in one
