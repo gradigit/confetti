@@ -32,6 +32,10 @@ struct BurstParameters {
     /// Sideways sway, one frequency (Hz) per flip-speed group, so groups drift out of step.
     var swayFrequencies: [Float] = [0.55, 0.8, 1.05]
     var swayAmplitude: Float = 15   // pt, approximate
+    /// Launch speed multiplier; nil = scale with screen height (956 pt reference)
+    var fixedSpeedScale: Float? = nil
+    /// Emitter cone width = `spreadDegrees × emissionRangeFactor`
+    var emissionRangeFactor: Float = BurstParameters.emissionRangeFactor
     var colors: [SIMD3<UInt8>]
     var shapes: [ConfettiShape]
 

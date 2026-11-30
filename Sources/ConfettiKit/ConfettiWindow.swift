@@ -15,10 +15,16 @@ final class ConfettiWindow: NSWindow {
             backing: .buffered,
             defer: false
         )
-        configureWindow(for: screen, windowLevel: windowLevel)
+        configureWindow(size: screen.frame.size, windowLevel: windowLevel)
     }
 
-    private func configureWindow(for screen: NSScreen, windowLevel: WindowLevel = .statusBar) {
+    /// A window covering only `rect` (global screen coordinates), e.g. around the cursor
+    convenience init(rect: CGRect, windowLevel: WindowLevel = .statusBar) {
+        self.init(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+        configureWindow(size: rect.size, windowLevel: windowLevel)
+    }
+
+    private func configureWindow(size: CGSize, windowLevel: WindowLevel = .statusBar) {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -26,7 +32,7 @@ final class ConfettiWindow: NSWindow {
         level = windowLevel.nsWindowLevel
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
-        let bounds = CGRect(origin: .zero, size: screen.frame.size)
+        let bounds = CGRect(origin: .zero, size: size)
         let contentView = NSView(frame: bounds)
         contentView.wantsLayer = true
         contentView.layer?.backgroundColor = .clear

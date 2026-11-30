@@ -43,6 +43,12 @@ public final class ConfettiController {
     public let intensity: Float
     public let windowLevel: WindowLevel
 
+    /// Where `.pop` bursts, in global screen coordinates (y up). Defaults to the mouse cursor.
+    public var popOrigin: CGPoint?
+
+    /// Look of a `.pop` burst
+    public var popStyle: PopStyle = .party
+
     /// Called when all blizzard scenes have finished their fade-out animation.
     /// Only relevant for `.blizzard` emission style.
     public var onBlizzardComplete: (() -> Void)?
@@ -91,6 +97,12 @@ public final class ConfettiController {
             return
         }
 
+        if config.emissionStyle == .pop {
+            duration = addPop(screens: targetScreens)
+            scheduleCompletion(after: duration)
+            return
+        }
+
         // Create windows
         for screen in targetScreens {
             let window = ConfettiWindow(screen: screen, windowLevel: windowLevel)
@@ -110,7 +122,7 @@ public final class ConfettiController {
         case .curtain:
             addCurtainEmitters()
             duration = emissionDuration + TimeInterval(config.lifetime)
-        case .blizzard:
+        case .blizzard, .pop:
             return  // handled above
         }
         scheduleCompletion(after: duration)
@@ -197,6 +209,80 @@ public final class ConfettiController {
         return TimeInterval(params.burstWindow + params.lifeMax)
     }
 
+    // MARK: - Pop
+
+    /// Room around the cursor for a pop: pieces fly ~350 pt up and sideways, then fall.
+    static let popReach = (side: CGFloat(440), up: CGFloat(400), down: CGFloat(560))
+
+    /// One small window around the cursor on the screen it's on, one upward burst from the cursor.
+    /// Returns seconds until the last particle is gone.
+    private func addPop(screens: [NSScreen]) -> TimeInterval {
+        let origin = popOrigin ?? NSEvent.mouseLocation
+        guard let screen = screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
+                ?? NSScreen.screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
+                ?? screens.first else { return 0 }
+        var params = BurstParameters(config: config, angles: angles, intensity: intensity,
+                                     burstWindow: emissionDuration)
+        guard params.perCannon > 0 else { return 0 }
+        let look = PopLook.of(popStyle)
+        params.fixedSpeedScale = 1
+        params.emissionRangeFactor = 1
+        params.spreadDegrees = look.coneDegrees
+        params.speedMin = look.speedMin
+        params.speedMax = look.speedMax
+        params.swayAmplitude = 7
+        params.fadeTime = 0.6
+        params.flipSpeeds = [1.7]   // one group: each cell must emit ≥ 1 piece in the short burst
+
+        let r = Self.popReach
+        var rect = CGRect(x: origin.x - r.side, y: origin.y - r.down, width: 2 * r.side, height: r.up + r.down)
+        let f = screen.frame
+        rect.origin.x = min(max(rect.minX, f.minX), max(f.minX, f.maxX - rect.width))
+        rect.origin.y = min(max(rect.minY, f.minY), max(f.minY, f.maxY - rect.height))
+        rect = rect.intersection(f)
+
+        let window = ConfettiWindow(rect: rect, windowLevel: windowLevel)
+        window.orderFrontRegardless()
+        windows.append(window)
+        guard let root = window.contentView?.layer else { return 0 }
+        root.display()
+        CATransaction.flush()
+
+        // A new window takes a variable ~50–100 ms to reach the screen, and a pop's emission is
+        // shorter than that: fire once the (transparent) window is up, or nothing may be emitted.
+        let lead = Self.popLead
+        let start = DispatchSource.makeTimerSource(queue: .main)
+        start.schedule(deadline: .now() + lead, leeway: .milliseconds(1))
+        start.setEventHandler { [weak self] in
+            self?.popStartTimer = nil
+            self?.firePop(params: params, look: look, origin: origin, rect: rect, root: root, screen: screen)
+        }
+        popStartTimer = start
+        start.resume()
+        return lead + TimeInterval(params.burstWindow + params.lifeMax)
+    }
+
+    static let popLead: TimeInterval = 0.12
+    private var popStartTimer: DispatchSourceTimer?
+
+    private func firePop(params: BurstParameters, look: PopLook, origin: CGPoint, rect: CGRect,
+                         root: CALayer, screen: NSScreen) {
+        let scale = screen.backingScaleFactor
+        let images = ParticleImageCache(maxSizeScale: CGFloat(params.sizeScale * (1 + params.sizeJitter)),
+                                        screenScale: scale)
+        let local = CGPoint(x: origin.x - rect.minX, y: origin.y - rect.minY)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let emitter = EmitterBurst.makeCannon(at: local, aimDegrees: look.aimDegrees, in: root.bounds,
+                                              params: params, images: images, screenScale: scale)
+        emitter.beginTime = CACurrentMediaTime()
+        root.addSublayer(emitter)
+        emitters.append(emitter)
+        PopEffects.add(look, at: local, to: root, colors: params.colors, scale: scale)
+        CATransaction.commit()
+        scheduleEmissionStop()
+    }
+
     /// The 1.2.0 cannons: plain CAEmitterLayer physics (constant gravity, no drag).
     private func addLegacyCannons() {
         for window in windows {
@@ -279,6 +365,8 @@ public final class ConfettiController {
         dispatchPrecondition(condition: .onQueue(.main))
         stopTimer?.cancel()
         stopTimer = nil
+        popStartTimer?.cancel()
+        popStartTimer = nil
         completionTimer?.cancel()
         completionTimer = nil
         duration = 0

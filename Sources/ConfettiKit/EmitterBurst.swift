@@ -48,7 +48,7 @@ enum EmitterBurst {
         let groups = flip ? p.flipSpeeds.count : 1
         if !flip { emitter.preservesDepth = true }
 
-        let speedScale = bounds.height / 956
+        let speedScale = p.fixedSpeedScale.map { CGFloat($0) } ?? bounds.height / 956
         let lifetime = (p.lifeMin + p.lifeMax) / 2
         let cellCount = max(1, p.colors.count * p.shapes.count * groups)
         let jitter = CGFloat(p.sizeJitter)
@@ -66,7 +66,7 @@ enum EmitterBurst {
                     c.velocity = CGFloat(p.speedMin + p.speedMax) / 2 * speedScale
                     c.velocityRange = CGFloat(p.speedMax - p.speedMin) / 2 * speedScale
                     c.emissionLongitude = CGFloat(aimDegrees) * .pi / 180
-                    c.emissionRange = CGFloat(p.spreadDegrees * BurstParameters.emissionRangeFactor) * .pi / 180
+                    c.emissionRange = CGFloat(p.spreadDegrees * p.emissionRangeFactor) * .pi / 180
                     c.yAcceleration = -CGFloat(p.gravity)
                     c.spin = 0
                     c.spinRange = CGFloat(p.maxSpin)

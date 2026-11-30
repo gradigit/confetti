@@ -20,7 +20,8 @@ enum Snap {
                 let pid = ProcessInfo.processInfo.processIdentifier
                 let mine = content.windows.filter { $0.owningApplication?.processID == pid }
                 guard !mine.isEmpty,
-                      let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else { return }
+                      let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
+                    fputs("snap: windows \(mine.count) displays \(content.displays.count)\n", stderr); return }
                 let filter = SCContentFilter(display: display, including: mine)
                 let cfg = SCStreamConfiguration()
                 cfg.width = display.width; cfg.height = display.height; cfg.showsCursor = false
@@ -29,6 +30,7 @@ enum Snap {
                     .write(to: URL(fileURLWithPath: path))
                 return
             } catch {
+                fputs("snap error: \(error.localizedDescription)\n", stderr)
                 try? await Task.sleep(nanoseconds: 80_000_000)
             }
         }

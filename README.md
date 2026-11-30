@@ -111,6 +111,7 @@ confetti --help
 | `-p, --preset` | Use a preset (see below) | default |
 | `--window-level` | Window level: `normal`, `floating`, `statusBar` | statusBar |
 | `--stop-on-modify` | Watch a file; stop when it changes | - |
+| `--pop-style` | With `-p pop`: `party`, `glint`, `streak`, or `rotate` | rotate |
 | `-v, --version` | Show version | - |
 | `-h, --help` | Show help | - |
 
@@ -137,6 +138,7 @@ These keep their emitter-style units and are mapped onto the drag-based confetti
 | `snow` | Falling snow from the top edge |
 | `blizzard` | Snow that piles up, sweep it away with your mouse |
 | `fireworks` | Fast burst, heavy gravity |
+| `pop` | A little burst fired from the mouse cursor, on that screen only. Rotates through three effects: `party` (flash, pop lines, smoke, sparkles), `glint` (soft bloom, hairline ring, glitter) and `streak` (speed lines blasting out of the tip) |
 
 ```bash
 # List presets with their values
@@ -418,7 +420,7 @@ Then add to `~/.claude/settings.json`:
 
 - **Stop**: confetti when Claude finishes a turn that took at least 30 seconds. Quick replies, subagents and headless runs (`claude -p`, SDK scripts, background classifiers) are skipped, and only one burst plays at a time across sessions.
 - **PermissionRequest**: snow while Claude waits for you. It stops as soon as you answer (the session's transcript changes) and ends on its own after ~12 s. Each session gets its own, so answering in one session doesn't end another's.
-- Pick other presets with a second argument: `confetti_hook.py stop fireworks`, `confetti_hook.py permission blizzard`.
+- Pick other presets with a second argument: `confetti_hook.py stop pop` (a small burst at your cursor instead of full-screen cannons), `confetti_hook.py stop fireworks`, `confetti_hook.py permission blizzard`.
 - No sounds of its own; Claude Code's notification is the sound. (Hooks have no terminal, so `printf '\a'` from a hook never rings.)
 - Effects start as launchd jobs, because Claude Code can kill a hook's child processes when the hook exits. Set `CONFETTI_BIN` if confetti isn't in `~/.local/bin`, on `PATH`, or in Homebrew's bin.
 
@@ -529,6 +531,7 @@ Ask the user these three questions to configure their setup. Apply answers to `~
 | `subtle` | Fewer particles, understated |
 | `intense` | More particles, bigger burst |
 | `fireworks` | Fast explosive burst with heavy gravity |
+| `pop` | Small burst from the mouse cursor: less distracting, still noticeable |
 | `snow` | Gentle falling snow |
 | `blizzard` | Interactive snow that piles up (heavier on GPU) |
 | None | No effect |

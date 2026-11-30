@@ -9,6 +9,11 @@ struct Options {
     var tuning = EmitterXOverlay.Tuning()
     var opaqueBackground = false
     var backdrop = false        // opaque black window under the confetti, for screenshots
+    var lightBackdrop = false
+    var preset = "default"
+    var popStyle = "party"
+    var snapTimes: [Double] = [0.3, 0.7, 1.3, 2.2, 3.2]
+    var popAt: CGPoint?         // fraction of the main screen (x, y from bottom-left)
     var snapDir: String?        // with --backdrop: PNGs of this app's own windows only (main screen)
     var bench = false
     var screenIndex: Int?
@@ -38,6 +43,19 @@ struct Options {
                 guard let v = args.next() else { fail("--flip-speeds a,b,c") }
                 o.tuning.flipSpeeds = v.split(separator: ",").compactMap { Double($0) }
             case "--back-shade": o.tuning.backShade = CGFloat(num(a))
+            case "--preset":
+                guard let v = args.next() else { fail("--preset NAME") }
+                o.preset = v
+            case "--pop-style":
+                guard let v = args.next() else { fail("--pop-style NAME") }
+                o.popStyle = v
+            case "--snap-times":
+                guard let v = args.next() else { fail("--snap-times a,b,c") }
+                o.snapTimes = v.split(separator: ",").compactMap { Double($0) }
+            case "--pop-at":
+                guard let v = args.next() else { fail("--pop-at fx,fy") }
+                let n = v.split(separator: ",").compactMap { Double($0) }
+                o.popAt = CGPoint(x: n[0], y: n[1])
             case "--snap":
                 guard let v = args.next() else { fail("--snap DIR") }
                 o.snapDir = v
@@ -46,6 +64,7 @@ struct Options {
             case "--speed-scale": o.tuning.speedScale = CGFloat(num(a))
             case "--bg": o.opaqueBackground = true
             case "--backdrop": o.backdrop = true
+            case "--light": o.backdrop = true; o.lightBackdrop = true
             case "--metal-scale": o.metalScale = Double(num(a))
             case "--screen": o.screenIndex = Int(num(a))
             case "--count": o.params.perCannon = Int(num(a))
@@ -120,14 +139,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for screen in screens {
                 let w = OverlayWindow(screen: screen)
                 w.isOpaque = true
-                w.backgroundColor = .black
+                w.backgroundColor = options.lightBackdrop ? NSColor(white: 0.97, alpha: 1) : .black
                 w.level = .floating          // below the confetti's .statusBar
                 w.orderFrontRegardless()
                 backdrops.append(w)
             }
         }
         if let dir = options.snapDir, options.backdrop {
-            Snap.schedule(dir: dir, times: [0.3, 0.7, 1.3, 2.2, 3.2], label: options.engine + (options.tuning.flip ? "-flip" : ""))
+            Snap.schedule(dir: dir, times: options.snapTimes, label: options.engine == "ca" && options.preset == "pop" ? options.popStyle : options.engine + (options.tuning.flip ? "-flip" : ""))
         }
         stats.fireStart = Date()
         stats.mark("0_launch_done")
@@ -144,8 +163,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: A — current ConfettiKit path, exactly as the `confetti` CLI runs it
 
     private func runCA(_ screens: [NSScreen]) {
-        let config = ConfettiConfig.default
-        let c = ConfettiController(config: config, emissionDuration: 0.15, intensity: 1.0, windowLevel: .statusBar)
+        guard let config = ConfettiConfig.preset(named: options.preset) else { fail("unknown preset") }
+        let pop = config.emissionStyle == .pop
+        let c = ConfettiController(config: config, emissionDuration: pop ? (Double(ProcessInfo.processInfo.environment["POP_EMIT"] ?? "0.08") ?? 0.08) : 0.15, intensity: 1.0, windowLevel: .statusBar)
+        if pop { c.popStyle = PopStyle(rawValue: options.popStyle) ?? .party }
+        if pop, let f = options.popAt, let main = NSScreen.screens.first {
+            c.popOrigin = CGPoint(x: main.frame.minX + main.frame.width * f.x, y: main.frame.minY + main.frame.height * f.y)
+        }
         c.fire(on: screens)
         CATransaction.flush()
         stats.firstCommit = Date()

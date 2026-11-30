@@ -1,6 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [1.4.0] - unreleased
+
+### Added
+- `pop` preset: a small burst fired from the mouse cursor, on the cursor's screen only, in one
+  small click-through window (~45 pieces, ~2 s). Same paper flip and drag as the full confetti.
+  Each pop aims in a random upward direction (62–118°).
+- Three firing effects at the cursor tip, `--pop-style party|glint|streak`; the default `rotate`
+  cycles through them across runs (last one kept in `~/Library/Caches/confetti/last-pop-style`).
+  Effects are a handful of Core Animation layers animated once, under a second.
+- `ConfettiController.popOrigin` and `popStyle`; `EmissionStyle.pop`; `PopStyle`.
+
+### Notes
+- An emitter cell asked for less than one particle in a short burst emits nothing, so `pop` uses
+  one flip-speed group (24 cells, ~2 pieces each) and waits 0.12 s for its new window to reach
+  the screen before firing.
 
 ### Added
 - `hooks/confetti_hook.py`: one script for the Claude Code `Stop` and `PermissionRequest` hooks,

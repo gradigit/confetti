@@ -54,6 +54,7 @@ enum ConfigFile {
         case .cannons: styleString = nil  // omit default
         case .curtain: styleString = "curtain"
         case .blizzard: styleString = "blizzard"
+        case .pop: styleString = "pop"
         }
 
         let data = ConfigFileData(
@@ -95,6 +96,7 @@ enum ConfigFile {
         switch fileData.emissionStyle?.lowercased() {
         case "curtain": style = .curtain
         case "cannons": style = .cannons
+        case "pop": style = .pop
         case "blizzard": style = .blizzard
         default: style = base.emissionStyle
         }

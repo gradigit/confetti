@@ -28,6 +28,8 @@ public enum EmissionStyle {
     case curtain
     /// Interactive SpriteKit snow with pile accumulation and mouse interaction
     case blizzard
+    /// A small party-popper burst at the mouse cursor, on that screen only
+    case pop
 }
 
 /// Configuration for confetti emission.
@@ -181,6 +183,19 @@ public struct ConfettiConfig {
         emissionStyle: .blizzard
     )
 
+    /// A small party-popper burst at the mouse cursor: a few dozen pieces, on one screen
+    public static let pop = ConfettiConfig(
+        birthRate: 24,
+        lifetime: 2.0,
+        velocity: 400,
+        velocityRange: 130,
+        emissionRange: .pi * 0.88,
+        gravity: -580,
+        scale: 0.7,
+        scaleRange: 0.15,
+        emissionStyle: .pop
+    )
+
     /// All available presets by name
     private static let presets: [(name: String, config: ConfettiConfig)] = [
         ("default", .default),
@@ -189,6 +204,7 @@ public struct ConfettiConfig {
         ("snow", .snow),
         ("fireworks", .fireworks),
         ("blizzard", .blizzard),
+        ("pop", .pop),
     ]
 
     /// Returns a preset by name, or nil if not found

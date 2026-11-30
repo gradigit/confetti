@@ -12,6 +12,7 @@ struct CLIConfig {
     var saveConfig = false
     var windowLevel: String?
     var stopOnModify: String?
+    var popStyle: String?   // party, glint, streak, or rotate (default)
 
     // Physics overrides (nil = use base config value)
     var birthRate: Float?
@@ -124,6 +125,14 @@ struct CLIConfig {
                     fputs("Error: --window-level requires a value (normal, floating, statusBar)\n", stderr)
                     exit(1)
                 }
+            case "--pop-style":
+                let names = PopStyle.allCases.map(\.rawValue) + ["rotate"]
+                guard i + 1 < args.count, names.contains(args[i + 1].lowercased()) else {
+                    fputs("Error: --pop-style must be one of: \(names.joined(separator: ", "))\n", stderr)
+                    exit(1)
+                }
+                config.popStyle = args[i + 1].lowercased()
+                i += 1
             case "--stop-on-modify":
                 if i + 1 < args.count {
                     config.stopOnModify = args[i + 1]
@@ -146,7 +155,9 @@ struct CLIConfig {
                 print("Available presets:")
                 for name in ConfettiConfig.presetNames {
                     let c = ConfettiConfig.preset(named: name)!
-                    if c.emissionStyle == .blizzard {
+                    if c.emissionStyle == .pop {
+                        print("  \(name.padding(toLength: 12, withPad: " ", startingAt: 0)) small burst at the mouse cursor, styles: \(PopStyle.allCases.map(\.rawValue).joined(separator: ", "))")
+                    } else if c.emissionStyle == .blizzard {
                         print("  \(name.padding(toLength: 12, withPad: " ", startingAt: 0)) interactive snow with pile accumulation (SpriteKit)")
                     } else {
                         print("  \(name.padding(toLength: 12, withPad: " ", startingAt: 0)) birth-rate=\(c.birthRate) velocity=\(c.velocity) gravity=\(c.gravity) spin=\(c.spin) scale=\(c.scale)")
@@ -157,7 +168,7 @@ struct CLIConfig {
                 printHelp()
                 exit(0)
             case "-v", "--version":
-                print("confetti 1.3.2")
+                print("confetti 1.4.0")
                 exit(0)
             default:
                 fputs("Unknown option: \(args[i])\n", stderr)
@@ -182,6 +193,8 @@ struct CLIConfig {
           -p, --preset <name>        Use a preset configuration
           --window-level <level>     Window level: normal, floating, statusBar (default: statusBar)
           --stop-on-modify <path>    Stop when file is modified (for hook integration)
+          --pop-style <name>         With -p pop: party, glint, streak, or rotate (default: rotate,
+                                     cycles through the three on each run)
           -v, --version              Show version
           -h, --help                 Show this help
 
@@ -210,6 +223,7 @@ struct CLIConfig {
         Examples:
           confetti                                  Fire confetti on all screens
           confetti -p intense                       Use intense preset
+          confetti -p pop                           Little burst at the mouse cursor
           confetti -p blizzard                      Interactive snow with accumulation
           confetti -p blizzard --stop-on-modify f   Stop blizzard when file f changes
           confetti --window-level floating          Use floating window level
@@ -357,6 +371,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             emissionDuration = 0.15
         case .curtain:
             emissionDuration = 5.0
+        case .pop:
+            emissionDuration = 0.08     // one quick pop (shorter can end before the first frame)
         case .blizzard:
             emissionDuration = 0
         }
@@ -368,6 +384,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             intensity: cliConfig.intensity,
             windowLevel: windowLevel
         )
+        if config.emissionStyle == .pop {
+            controller?.popStyle = PopRotation.style(for: cliConfig.popStyle)
+        }
         if cliConfig.duration == nil {
             // Exit as soon as the last particle is gone
             controller?.onComplete = { [weak self] in
@@ -403,6 +422,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         // PID file cleanup for blizzard coordinator
         coordinator = nil
+    }
+}
+
+// MARK: - Pop style rotation
+
+/// `--pop-style rotate` (the default) cycles party → glint → streak across runs, remembering the
+/// last one in ~/Library/Caches/confetti/last-pop-style.
+enum PopRotation {
+    static func style(for name: String?) -> PopStyle {
+        if let name, let style = PopStyle(rawValue: name) { return style }
+        let all = PopStyle.allCases
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("confetti", isDirectory: true)
+        let file = dir?.appendingPathComponent("last-pop-style")
+        let last = file.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            .flatMap { PopStyle(rawValue: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let next = last.flatMap { all.firstIndex(of: $0) }.map { all[(all.index(after: $0)) % all.count] } ?? all[0]
+        if let dir, let file {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? next.rawValue.write(to: file, atomically: true, encoding: .utf8)
+        }
+        return next
     }
 }
 
