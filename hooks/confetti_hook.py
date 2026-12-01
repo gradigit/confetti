@@ -7,9 +7,9 @@
                                                     the moment Claude asks you something
 
 Presets default to the cannons (`stop`) and `flurry` (`permission`, `question`: snow around the
-cursor). `--toast` (experimental; `--popup` also works) adds a toast at the top of the screen that
-grows out of the notch: "Claude finished" with the first line of the reply, or the question / the
-command waiting for permission. Clicking it brings that session back: the exact tab and split in
+cursor). `--toast` (experimental; `--popup` also works) adds a toast: the menu bar grows down into a
+small glass panel (out of the notch on a MacBook) saying "Claude finished" with the first line of
+the reply, or showing the question / the command waiting for permission. Clicking it brings that session back: the exact tab and split in
 Ghostty (found by the session's tty, via Ghostty's AppleScript); other terminals are brought to the
 front. When a reply ends with a question, Stop shows the waiting toast + snow instead of the pop.
 Install:

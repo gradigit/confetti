@@ -55,7 +55,7 @@ toast.show()
 toast.dismiss()
 ```
 
-`.done` has a warm icon and a tiny burst; `.waiting` an ice-blue icon with flakes drifting inside. On a notched display it grows out of the notch; elsewhere it drops in under the menu bar. It never takes keyboard focus.
+`.done` has a warm icon and a tiny burst; `.waiting` an ice-blue icon with flakes drifting inside. The menu bar grows down into it, out of the notch on notched displays, in the system's glass (or menu) material and label colours. It never takes keyboard focus.
 
 ## Configuration options
 

@@ -6,8 +6,10 @@
 - `flurry` preset: the snow counterpart of `pop`. One soft shot of ~22 flakes from the mouse
   cursor that drifts, sways and fades in about 4 s, on the cursor's screen only.
   `ConfettiController.stopGracefully()` fades out anything still on screen.
-- Notch toast (experimental), `--toast` (`--popup` also works): a black island that grows out of
-  the notch, or drops in under the menu bar on other displays. Two kinds via `--kind`:
+- Menu bar toast (experimental), `--toast` (`--popup` also works): the menu bar grows down into a
+  small panel, out of the notch on notched displays. It uses the system material (Liquid Glass on
+  macOS 26+, the menu material before), so it takes on the wallpaper's colours like the menu bar,
+  and the system label colours, so it works in light and dark mode. Two kinds via `--kind`:
   - `done` leaves after ~6 s, and stays while the pointer is over it.
   - `waiting` stays until `--stop-on-reply` / `--stop-on-modify` fires (2 minutes at most).
   - `--title` and `--message` set the text, and `--on-click <command>` runs when it's clicked.

@@ -12,15 +12,18 @@ tmp=$(mktemp -d /tmp/confetti-deliver.XXXXXX)
 
 cp $src $out/confetti-launch-4k.mp4
 x264=(-c:v libx264 -preset slow -profile:v high -pix_fmt yuv420p -movflags +faststart -an)
-ffmpeg -v error -y -i $src -vf "scale=1920:1080:flags=lanczos" $x264 -crf 16 -maxrate 16M -bufsize 32M $out/confetti-launch-1080p.mp4
-ffmpeg -v error -y -i $src -vf "scale=1280:720:flags=lanczos" $x264 -b:v 8M -maxrate 10M -bufsize 16M $out/confetti-launch-720p.mp4
+# GitHub and X show the first frame as the thumbnail, and the film opens on black: the shared cuts
+# start with one poster frame (the party pop at 4.95 s, frame 297), then the film from frame 0
+poster() { echo "[0:v]trim=start_frame=297:end_frame=298,setpts=PTS-STARTPTS[p];[0:v]setpts=PTS-STARTPTS[m];[p][m]concat=n=2:v=1,scale=${1}:flags=lanczos" }
+ffmpeg -v error -y -i $src -filter_complex "$(poster 1920:1080)" $x264 -crf 16 -maxrate 16M -bufsize 32M $out/confetti-launch-1080p.mp4
+ffmpeg -v error -y -i $src -filter_complex "$(poster 1280:720)" $x264 -b:v 8M -maxrate 10M -bufsize 16M $out/confetti-launch-720p.mp4
 # GitHub's free-plan attachment cap is 10 MB: two-pass at a bitrate that lands ~9.3 MB for 30 s
-ffmpeg -v error -y -i $src -vf "scale=1920:1080:flags=lanczos" $x264 -b:v 2450k -pass 1 -passlogfile $tmp/p -f mp4 /dev/null
-ffmpeg -v error -y -i $src -vf "scale=1920:1080:flags=lanczos" $x264 -b:v 2450k -pass 2 -passlogfile $tmp/p $out/confetti-launch-github.mp4
+ffmpeg -v error -y -i $src -filter_complex "$(poster 1920:1080)" $x264 -b:v 2450k -pass 1 -passlogfile $tmp/p -f mp4 /dev/null
+ffmpeg -v error -y -i $src -filter_complex "$(poster 1920:1080)" $x264 -b:v 2450k -pass 2 -passlogfile $tmp/p $out/confetti-launch-github.mp4
 
 frame() { ffmpeg -v error -y -ss $1 -i $src -frames:v 1 $2; }
 # README stills, 1600 px wide
-for spec in "4.95 pop" "13.45 toast" "16.3 question" "23.6 displays"; do
+for spec in "4.95 pop" "13.45 toast" "16.3 question" "18.45 jump" "23.6 displays"; do
   t=${spec% *}; name=${spec#* }
   frame $t $tmp/$name.png
   ffmpeg -v error -y -i $tmp/$name.png -vf "scale=1600:-1:flags=lanczos" -q:v 3 $media/$name.jpg

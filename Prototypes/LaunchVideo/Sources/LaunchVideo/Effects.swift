@@ -95,7 +95,7 @@ struct Effects {
     /// The notch toast on a drawn screen of `screen` size (origin 0, y up). Returns the view so the
     /// film can dismiss it later.
     func toast(_ kind: IslandToast.Kind, title: String, subtitle: String, screen: CGSize, notch: CGFloat,
-               top: CGFloat, in parent: CALayer, scale: CGFloat) -> IslandView {
+               top: CGFloat, in parent: CALayer, scale: CGFloat, wallpaper: (image: CGImage, scale: CGFloat)? = nil) -> IslandView {
         let g = IslandGeometry(frame: CGRect(origin: .zero, size: screen), topInset: top, notchWidth: notch,
                                menuBar: top, hasSubtitle: true)
         let v = IslandView(frame: CGRect(origin: .zero, size: g.windowFrame.size), kind: kind, title: title,
@@ -103,6 +103,24 @@ struct Effects {
         let l = v.layer!
         l.frame = g.windowFrame
         parent.addSublayer(l)
+        // Stand-in for the glass (a window-server effect the offscreen renderer can't draw): the
+        // wallpaper under the panel, blurred, inside the toast's own material view so its animated
+        // mask clips it exactly as it clips the real glass
+        if let wall = wallpaper, let m = v.material.layer {
+            v.material.subviews.forEach { $0.isHidden = true }
+            let panel = g.end.offsetBy(dx: g.windowFrame.minX, dy: g.windowFrame.minY)
+            let glass = CALayer()
+            glass.frame = g.end
+            glass.contents = frostedCrop(wall.image, scale: wall.scale, rect: panel)
+            glass.contentsScale = wall.scale
+            let sheen = CAGradientLayer()
+            sheen.frame = glass.bounds
+            sheen.colors = [white(0.10), white(0.03)]
+            sheen.startPoint = CGPoint(x: 0.5, y: 1)
+            sheen.endPoint = CGPoint(x: 0.5, y: 0)
+            glass.addSublayer(sheen)
+            m.addSublayer(glass)
+        }
         // The inner snow was timed when the view was built, before it joined this tree
         let now = l.convertTime(CACurrentMediaTime(), from: nil)
         func fix(_ x: CALayer) {

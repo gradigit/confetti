@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage
 import CoreText
 import QuartzCore
 
@@ -307,6 +308,16 @@ final class Camera {
 }
 
 // MARK: - Backdrop
+
+/// `rect` (points, y up) of an image drawn at `scale`, blurred like the system glass: what the real
+/// toast's Liquid Glass shows, which the offscreen renderer can't draw (it's a window-server effect).
+func frostedCrop(_ image: CGImage, scale: CGFloat, rect: CGRect, radius: CGFloat = 22) -> CGImage {
+    let ci = CIImage(cgImage: image).clampedToExtent()
+        .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius * scale])
+        .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1.15, kCIInputBrightnessKey: 0.04])
+    let r = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+    return CIContext().createCGImage(ci, from: r)!
+}
 
 func radialGlow(_ color: CGColor, diameter d: CGFloat) -> CAGradientLayer {
     let g = CAGradientLayer()

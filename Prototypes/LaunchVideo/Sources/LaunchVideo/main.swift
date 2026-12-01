@@ -16,9 +16,11 @@ guard args.count >= 3 else {
     print("usage: LaunchVideo stills <dir> <t1,t2,…> [--scale 1] | video <out.mp4> [--scale 2] [--crf 14]")
     exit(2)
 }
-if args[1] == "compare" {
+if args[1] == "compare" || args[1] == "toastshot" {
     Task { @MainActor in
-        do { try await runCompare(dir: args[2]) } catch { print("compare failed: \(error)"); exit(1) }
+        do {
+            if args[1] == "compare" { try await runCompare(dir: args[2]) } else { try await runToastShot(dir: args[2]) }
+        } catch { print("\(args[1]) failed: \(error)"); exit(1) }
         exit(0)
     }
     NSApplication.shared.run()

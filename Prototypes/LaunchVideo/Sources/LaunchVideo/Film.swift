@@ -151,18 +151,20 @@ final class Film {
 
         let wall = CALayer()
         wall.frame = desk.bounds
-        wall.contents = gradientImage(size: screen, scale: 2,
+        let wallScale: CGFloat = 2
+        let wallImage = gradientImage(size: screen, scale: wallScale,
                                       base: [rgb(0.06, 0.07, 0.17), rgb(0.15, 0.08, 0.25)],
                                       glows: [(0.15, 0.25, 0.55, rgb(0.95, 0.35, 0.45, 0.42)),
                                               (0.85, 0.8, 0.5, rgb(0.3, 0.45, 1.0, 0.42)),
                                               (0.7, 0.12, 0.4, rgb(1.0, 0.65, 0.3, 0.32))])
+        wall.contents = wallImage
         desk.addSublayer(wall)
 
         // Menu bar + notch
         let top: CGFloat = 37.5, notchW: CGFloat = 208
         let bar = CALayer()
         bar.frame = CGRect(x: 0, y: screen.height - top, width: screen.width, height: top)
-        bar.backgroundColor = black(0.28)
+        bar.backgroundColor = black(0.06)
         desk.addSublayer(bar)
         var x: CGFloat = 22
         for (i, item) in ["Terminal", "Shell", "Edit", "View", "Window", "Help"].enumerated() {
@@ -303,7 +305,8 @@ final class Film {
         at(12.5) { [unowned self] in self.fx.pop(.party, aim: 99, at: tipDone, in: fxLayer, scale: tk) }
         at(12.56) { [unowned self] in
             doneToast = self.fx.toast(.done, title: "Claude finished", subtitle: "confetti — Release notes are ready for v1.5.0.",
-                                      screen: screen, notch: notchW, top: top, in: toasts, scale: tk)
+                                      screen: screen, notch: notchW, top: top, in: toasts, scale: tk,
+                                      wallpaper: (wallImage, wallScale))
         }
         at(14.35) { doneToast?.animateOut {} }
 
@@ -314,7 +317,8 @@ final class Film {
         at(15.3) { [unowned self] in self.fx.flurry(at: tipAsk, in: fxLayer, scale: tk) }
         at(15.36) { [unowned self] in
             askToast = self.fx.toast(.waiting, title: "Claude has a question", subtitle: "confetti — One more thing: ship it as v1.5.0?",
-                                     screen: screen, notch: notchW, top: top, in: toasts, scale: tk)
+                                     screen: screen, notch: notchW, top: top, in: toasts, scale: tk,
+                                     wallpaper: (wallImage, wallScale))
         }
         let tipToast = CGPoint(x: 905, y: 893)
         cursor.move(to: tipToast, at: 16.75, dur: 0.78)
