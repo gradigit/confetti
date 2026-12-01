@@ -1,0 +1,8 @@
+.footage { position: relative; width: 1707px; height: 1110px; background: #000; }
+.footage img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mark { position: absolute; width: 2px; height: 2px; }
+#endcard { font-family: -apple-system, "SF Pro Display", system-ui, sans-serif; }
+#endcard .title { font-weight: 650; letter-spacing: -0.035em; }
+#endcard .url { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 30px; letter-spacing: -0.01em; }
+/* !important: the stage's own <style> loads after this file and sets the lockup to 44px */
+#endcard .lockup { height: 128px !important; width: auto !important; }
