@@ -13,6 +13,10 @@ final class Renderer {
     private let texture: MTLTexture
     private let renderer: CARenderer
     private(set) var time: CFTimeInterval = 0
+    /// Frame clock handed to CARenderer: the film's clock (default) or the wall clock (RENDER_CLOCK=wall)
+    private let base = CACurrentMediaTime()
+    private let wall = ProcessInfo.processInfo.environment["RENDER_CLOCK"] == "wall"
+    private var frameTime: CFTimeInterval { wall ? CACurrentMediaTime() : base + time }
 
     init(pixels: CGSize) {
         size = pixels
@@ -53,7 +57,7 @@ final class Renderer {
     func render(at t: CFTimeInterval, into buffer: UnsafeMutableRawPointer, bytesPerRow: Int) {
         seek(t)
         CATransaction.flush()
-        renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+        renderer.beginFrame(atTime: frameTime, timeStamp: nil)
         renderer.addUpdate(renderer.bounds)
         renderer.render()
         renderer.endFrame()
@@ -68,7 +72,7 @@ final class Renderer {
     func renderOnly(at t: CFTimeInterval) {
         seek(t)
         CATransaction.flush()
-        renderer.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+        renderer.beginFrame(atTime: frameTime, timeStamp: nil)
         renderer.addUpdate(renderer.bounds)
         renderer.render()
         renderer.endFrame()

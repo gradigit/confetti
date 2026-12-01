@@ -169,6 +169,7 @@ confetti --presets             # list presets with their values
 | `--kind` | Toast kind: `done` (leaves after ~6 s) or `waiting` (stays until stopped, 2 min max) | `waiting` with `flurry`, otherwise `done` |
 | `--title`, `--message` | Toast text | "Claude finished" or "Claude needs your input" / none |
 | `--on-click` | Shell command to run when the toast is clicked | – |
+| `--focus-tty` | Clicking the toast brings back the Ghostty tab/split on this tty (falls back to `--on-click`) | – |
 | `--stop-on-modify <file>` | Stop when the file grows | – |
 | `--stop-on-reply` | With `--stop-on-modify` on a Claude transcript: stop only when you send a new message | – |
 | `--window-level` | `normal`, `floating` or `statusBar` | statusBar |

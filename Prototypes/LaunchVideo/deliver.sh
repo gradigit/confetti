@@ -20,13 +20,13 @@ ffmpeg -v error -y -i $src -vf "scale=1920:1080:flags=lanczos" $x264 -b:v 2450k 
 
 frame() { ffmpeg -v error -y -ss $1 -i $src -frames:v 1 $2; }
 # README stills, 1600 px wide
-for spec in "1.25 pop" "13.45 toast" "15.95 question" "23.6 displays"; do
+for spec in "4.95 pop" "13.45 toast" "16.3 question" "23.6 displays"; do
   t=${spec% *}; name=${spec#* }
   frame $t $tmp/$name.png
   ffmpeg -v error -y -i $tmp/$name.png -vf "scale=1600:-1:flags=lanczos" -q:v 3 $media/$name.jpg
 done
 # Post stills at 4K, JPEG to stay under X's 5 MB
-for spec in "1.25 1" "4.95 2" "6.7 3" "8.45 4" "13.45 5" "15.95 6" "23.6 7" "28.6 8"; do
+for spec in "1.15 1" "4.95 2" "6.7 3" "8.45 4" "13.45 5" "16.3 6" "20.6 7" "23.6 8" "28.6 9"; do
   t=${spec% *}; n=${spec#* }
   frame $t $tmp/s$n.png
   ffmpeg -v error -y -i $tmp/s$n.png -q:v 2 $out/still-$n.jpg

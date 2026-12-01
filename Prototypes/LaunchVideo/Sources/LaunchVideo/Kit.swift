@@ -165,6 +165,8 @@ final class Pieces {
 
 /// A macOS-style arrow drawn as a vector (sharp at any zoom). `layer` sits at the hotspot.
 final class Cursor {
+    /// Size factor that matches the real macOS arrow (measured: ~10 × 17 pt opaque, incl. its outline)
+    static let real: CGFloat = 0.82
     let layer = CALayer()
     private let shape = CAShapeLayer()
     private var moves: [(t0: Double, t1: Double, to: CGPoint)] = []

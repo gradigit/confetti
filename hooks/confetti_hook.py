@@ -120,9 +120,11 @@ def start_job(label, args):
     path = os.path.join(JOB_DIR, label + ".plist")
     subprocess.run(["launchctl", "remove", label], capture_output=True)
     with open(path, "wb") as f:   # plistlib escapes paths with & or < safely
-        # AbandonProcessGroup: launchd would otherwise kill the toast's click command when confetti exits
+        # AbandonProcessGroup: launchd would otherwise kill the toast's click command when confetti exits.
+        # ProcessType Interactive: by default launchd throttles a job's CPU, and the toast's click-back
+        # then took 0.6 to 6+ s to reach the right tab (0.5–0.7 s with Interactive; measured 2026-12-01).
         plistlib.dump({"Label": label, "ProgramArguments": args, "RunAtLoad": True, "KeepAlive": False,
-                       "AbandonProcessGroup": True}, f)
+                       "AbandonProcessGroup": True, "ProcessType": "Interactive"}, f)
     subprocess.run(["launchctl", "load", path], capture_output=True)
 
 
@@ -189,21 +191,29 @@ def session_tty():
     return None
 
 
+def terminal_bundle():
+    return os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
+
+
+def click_args():
+    """Toast flags that bring back this exact session when it's clicked. Ghostty: the session's
+    tab/split, by its tty. confetti compiles the AppleScript (`focus` + `activate`) while the toast
+    shows and runs it on click, ~0.15 s; `open -b` is the fallback. Otherwise a shell command."""
+    tty = session_tty() if terminal_bundle() == GHOSTTY else None
+    if tty:
+        return ["--focus-tty", tty, "--on-click", f"open -b {GHOSTTY}"]
+    cmd = click_command()
+    return ["--on-click", cmd] if cmd else []
+
+
 def click_command():
-    """Shell command that brings back this exact session: the cmux workspace + pane when running in
-    cmux, the exact Ghostty tab/split (by tty, via AppleScript), otherwise the terminal app."""
+    """Shell command that brings back the session: the cmux workspace + pane when running in cmux
+    (untested from launchd), otherwise the terminal app."""
     cmux = os.environ.get("CMUX_BUNDLED_CLI_PATH") or os.environ.get("CMUX_CLAUDE_HOOK_CMUX_BIN")
     ws = os.environ.get("CMUX_WORKSPACE_ID")
     panel = os.environ.get("CMUX_PANEL_ID") or os.environ.get("CMUX_SURFACE_ID")
-    bundle = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
+    bundle = terminal_bundle()
     parts = []
-    tty = session_tty() if bundle == GHOSTTY else None
-    if tty:
-        # `focus` selects the terminal's tab and split and raises its window; `activate` brings
-        # Ghostty to the front. Older Ghostty builds have no AppleScript: fall back to open -b.
-        script = (f'tell application id "{GHOSTTY}"\n'
-                  f'focus (first terminal whose tty is "{tty}")\nactivate\nend tell')
-        return f"osascript -e {shlex.quote(script)} >/dev/null 2>&1 || open -b {GHOSTTY}"
     if cmux and ws:
         q = shlex.quote
         parts.append(f"{q(cmux)} select-workspace --workspace {q(ws)} >/dev/null 2>&1")
@@ -222,10 +232,7 @@ def toast_args(kind, title, message, event):
     args = ["--toast", "--kind", kind, "--title", title]
     if msg:
         args += ["--message", msg]
-    click = click_command()
-    if click:
-        args += ["--on-click", click]
-    return args
+    return args + click_args()
 
 
 def popup_text(mode, event):

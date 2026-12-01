@@ -20,8 +20,11 @@
   - `--toast` adds the toast with the question, or the command waiting for approval.
   - With `--toast`, a Stop whose reply ends with a question shows the snow and the question toast
     instead of the pop.
-  - Clicking a toast brings the session back: the exact Ghostty tab and split (found by the
-    session's tty, through Ghostty's AppleScript). Other terminals are brought to the front.
+  - Clicking a toast brings the session back: the exact Ghostty tab and split, found by the
+    session's tty. Other terminals are brought to the front.
+- `--focus-tty <tty>`: clicking the toast focuses that Ghostty terminal. The AppleScript is compiled
+  while the toast is showing and runs in-process on click: ~0.17 s from click to the right tab,
+  against ~0.3 s through `osascript`.
 
 ### Changed
 - Effects time their animations on their own layer's clock (`convertTime`), so they also work
@@ -30,6 +33,8 @@
   background app, and napping delayed its exit by ~10 s.
 - The hook's launchd jobs set `AbandonProcessGroup`, so a toast's click command isn't killed when
   confetti exits right after the click.
+- The hook's launchd jobs set `ProcessType: Interactive`. launchd throttles a job's CPU by default,
+  and a toast click sometimes took 1–6 s to reach the right tab.
 - README rewritten around the launch, with agent install steps; reference material moved to
   `docs/`.
 

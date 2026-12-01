@@ -117,22 +117,25 @@ final class Film {
     // MARK: - Scene 3: Claude Code on a Mac
 
     private func buildDesk(k: CGFloat, overlay: CALayer) {
-        let screen = CGSize(width: 1280, height: 720)
-        let cam = Camera(frame: CGSize(width: W, height: H), zoom: 1.16, focus: CGPoint(x: 640, y: 360))
-        cam.move(zoom: 1.5, focus: CGPoint(x: 640, y: 360), at: 10.35, dur: 1.05, ease: easeInOut5)
-        cam.move(zoom: 1.62, focus: CGPoint(x: 640, y: 440), at: 12.3, dur: 1.0)
-        cam.move(zoom: 1.5, focus: CGPoint(x: 640, y: 380), at: 14.2, dur: 0.9)
-        cam.move(zoom: 1.66, focus: CGPoint(x: 690, y: 430), at: 15.0, dur: 0.75)
-        cam.move(zoom: 1.72, focus: CGPoint(x: 650, y: 515), at: 16.55, dur: 1.0)
-        cam.move(zoom: 1.5, focus: CGPoint(x: 640, y: 350), at: 17.82, dur: 0.85)
-        cam.move(zoom: 1.2, focus: CGPoint(x: 640, y: 360), at: 19.4, dur: 0.7, ease: easeIn)
+        // Henry's MacBook screen as measured (1710 pt wide, 37.5 pt top inset, 208 pt notch), cut to 16:9
+        let screen = CGSize(width: 1710, height: 962)
+        let fill = W / screen.width      // zoom at which the screen fills the frame
+        let mid = CGPoint(x: screen.width / 2, y: screen.height / 2)
+        let cam = Camera(frame: CGSize(width: W, height: H), zoom: 0.87, focus: mid)
+        cam.move(zoom: fill, focus: mid, at: 10.35, dur: 1.05, ease: easeInOut5)
+        cam.move(zoom: 1.5, focus: CGPoint(x: 900, y: 640), at: 12.3, dur: 1.0)
+        cam.move(zoom: fill, focus: CGPoint(x: 855, y: 500), at: 14.2, dur: 0.9)
+        cam.move(zoom: 1.45, focus: CGPoint(x: 900, y: 650), at: 15.0, dur: 0.75)
+        cam.move(zoom: 1.75, focus: CGPoint(x: 870, y: 760), at: 16.55, dur: 1.0)
+        cam.move(zoom: fill, focus: CGPoint(x: 855, y: 470), at: 17.82, dur: 0.85)
+        cam.move(zoom: 0.9, focus: mid, at: 19.4, dur: 0.7, ease: easeIn)
 
         let holder = CALayer()
         holder.frame = stage.bounds
         stage.addSublayer(holder)
         every { t in holder.opacity = Float(window(t, 10.35, 19.55, fadeIn: 0.5, fadeOut: 0.45)) }
         let world = self.world(cam, in: holder)
-        let tk: CGFloat = 1.8 * S       // text/texture scale at up to 1.72× zoom
+        let tk: CGFloat = 1.9 * S       // text/texture scale at up to 1.75× zoom
 
         let shadow = roundedBox(CGRect(origin: .zero, size: screen), radius: 18, fill: black(1))
         shadow.shadowColor = black(1)
@@ -156,19 +159,19 @@ final class Film {
         desk.addSublayer(wall)
 
         // Menu bar + notch
-        let top: CGFloat = 30, notchW: CGFloat = 176
+        let top: CGFloat = 37.5, notchW: CGFloat = 208
         let bar = CALayer()
         bar.frame = CGRect(x: 0, y: screen.height - top, width: screen.width, height: top)
         bar.backgroundColor = black(0.28)
         desk.addSublayer(bar)
         var x: CGFloat = 22
         for (i, item) in ["Terminal", "Shell", "Edit", "View", "Window", "Help"].enumerated() {
-            let l = textLayer(item, font: Fonts.sans(12.5, i == 0 ? .bold : .medium), color: white(0.92), scale: tk)
+            let l = textLayer(item, font: Fonts.sans(13.5, i == 0 ? .bold : .medium), color: white(0.92), scale: tk)
             l.position = CGPoint(x: x + l.bounds.width / 2, y: top / 2)
             bar.addSublayer(l)
             x += l.bounds.width + 4
         }
-        let clock = textLayer("Tue 9:41 AM", font: Fonts.sans(12.5, .medium), color: white(0.92), scale: tk)
+        let clock = textLayer("Tue 9:41 AM", font: Fonts.sans(13.5, .medium), color: white(0.92), scale: tk)
         clock.position = CGPoint(x: screen.width - 16 - clock.bounds.width / 2, y: top / 2)
         bar.addSublayer(clock)
         let notch = roundedBox(CGRect(x: (screen.width - notchW) / 2, y: screen.height - top, width: notchW, height: top),
@@ -177,7 +180,7 @@ final class Film {
         desk.addSublayer(notch)
 
         // Terminal window with a Claude Code session
-        let tf = CGRect(x: 178, y: 92, width: 924, height: 512)
+        let tf = CGRect(x: 238, y: 123, width: 1234, height: 684)
         let term = roundedBox(tf, radius: 12, fill: rgb(0.08, 0.08, 0.095, 0.98), border: white(0.13))
         term.shadowColor = black(1)
         term.shadowOpacity = 0.5
@@ -201,13 +204,13 @@ final class Film {
         ]
         let times: [Double] = [10.75, 0, 11.7, 11.82, 12.0, 12.12, 0, 12.38, 0, 15.3, 15.38, 15.44]
         for (i, line) in lines.enumerated() where !line.0.isEmpty {
-            let ti = renderText(line.0, font: Fonts.mono(15, line.2), color: line.1, scale: tk)
+            let ti = renderText(line.0, font: Fonts.mono(17, line.2), color: line.1, scale: tk)
             let l = CALayer()
             l.contents = ti.image
             l.contentsScale = tk
             l.anchorPoint = CGPoint(x: 0, y: 0)
             l.bounds = CGRect(origin: .zero, size: ti.size)
-            l.position = CGPoint(x: 30 - ti.pad, y: tf.height - 70 - CGFloat(i) * 28 - ti.pad - ti.descent)
+            l.position = CGPoint(x: 30 - ti.pad, y: tf.height - 80 - CGFloat(i) * 33 - ti.pad - ti.descent)
             term.addSublayer(l)
             let start = times[i]
             if i == 0 {
@@ -229,17 +232,17 @@ final class Film {
         // Blinking block cursor after the prompt while it types
         let caret = CALayer()
         caret.backgroundColor = white(0.85)
-        caret.bounds = CGRect(x: 0, y: 0, width: 9, height: 18)
+        caret.bounds = CGRect(x: 0, y: 0, width: 10, height: 20)
         term.addSublayer(caret)
-        let charW = renderText("x", font: Fonts.mono(15, .semibold), color: white(1), scale: 1).advance
+        let charW = renderText("x", font: Fonts.mono(17, .semibold), color: white(1), scale: 1).advance
         every { t in
             let n = CGFloat(Int(clamp01((t - 10.75) / 0.75) * 46))
-            caret.position = CGPoint(x: 30 + n * charW + 6, y: tf.height - 70 + 8)
+            caret.position = CGPoint(x: 30 + n * charW + 6, y: tf.height - 80 + 9)
             caret.opacity = (t > 10.5 && t < 11.65 && Int(t * 2.5) % 2 == 0) || (t >= 10.75 && t < 11.5) ? 1 : 0
         }
 
         // Another app, where you went while Claude worked
-        let of = CGRect(x: 452, y: 138, width: 720, height: 430)
+        let of = CGRect(x: 604, y: 184, width: 962, height: 574)
         let other = roundedBox(of, radius: 12, fill: rgb(0.15, 0.15, 0.175), border: white(0.12))
         other.shadowColor = black(1)
         other.shadowOpacity = 0.45
@@ -248,20 +251,20 @@ final class Film {
         desk.addSublayer(other)
         windowChrome(other, title: "Release checklist", dark: true, tk: tk)
         let bars: [(CGFloat, CGFloat, CGFloat, CGColor)] = [
-            (40, 360, 22, white(0.82)), (40, 300, 10, white(0.3)), (40, 560, 10, white(0.16)), (40, 520, 10, white(0.16)),
-            (40, 610, 10, white(0.16)), (40, 340, 10, white(0.16)),
+            (52, 480, 26, white(0.82)), (52, 400, 12, white(0.3)), (52, 750, 12, white(0.16)), (52, 690, 12, white(0.16)),
+            (52, 815, 12, white(0.16)), (52, 450, 12, white(0.16)),
         ]
         var y = of.height - 86
         for (i, b) in bars.enumerated() {
             let l = roundedBox(CGRect(x: b.0, y: y, width: b.1, height: b.2), radius: b.2 / 2, fill: b.3)
             other.addSublayer(l)
-            y -= (i == 0 ? 44 : 26)
+            y -= (i == 0 ? 56 : 34)
         }
-        let code = roundedBox(CGRect(x: 40, y: 64, width: of.width - 80, height: 120), radius: 10, fill: black(0.28))
+        let code = roundedBox(CGRect(x: 52, y: 84, width: of.width - 104, height: 160), radius: 12, fill: black(0.28))
         other.addSublayer(code)
         for i in 0..<4 {
-            code.addSublayer(roundedBox(CGRect(x: 22, y: 86 - CGFloat(i) * 22, width: [260, 380, 220, 300][i], height: 9),
-                                        radius: 4.5, fill: [rgb(0.45, 0.6, 1, 0.6), white(0.22), rgb(1, 0.5, 0.6, 0.55), white(0.22)][i]))
+            code.addSublayer(roundedBox(CGRect(x: 28, y: 116 - CGFloat(i) * 30, width: [350, 510, 300, 400][i], height: 12),
+                                        radius: 6, fill: [rgb(0.45, 0.6, 1, 0.6), white(0.22), rgb(1, 0.5, 0.6, 0.55), white(0.22)][i]))
         }
 
         let fxLayer = CALayer()
@@ -271,11 +274,11 @@ final class Film {
         toasts.frame = desk.bounds
         desk.addSublayer(toasts)
 
-        let cursor = Cursor(at: CGPoint(x: 1010, y: 180), size: 1.2, scale: tk)
+        let cursor = Cursor(at: CGPoint(x: 1349, y: 240), size: Cursor.real, scale: tk)
         desk.addSublayer(cursor.layer)
         every { t in cursor.update(t) }
         cursor.show(10.6, until: 19.6)
-        let tipDone = CGPoint(x: 920, y: 246)
+        let tipDone = CGPoint(x: 1229, y: 329)
         cursor.move(to: tipDone, at: 11.0, dur: 0.9)
 
         every { t in
@@ -296,7 +299,6 @@ final class Film {
         }
 
         // Done: a pop at the cursor and the toast from the notch
-        cursor.click(at: 12.47)
         var doneToast: IslandView?
         at(12.5) { [unowned self] in self.fx.pop(.party, aim: 99, at: tipDone, in: fxLayer, scale: tk) }
         at(12.56) { [unowned self] in
@@ -306,7 +308,7 @@ final class Film {
         at(14.35) { doneToast?.animateOut {} }
 
         // Waiting: snow from the cursor and the question; click it to go back
-        let tipAsk = CGPoint(x: 700, y: 300)
+        let tipAsk = CGPoint(x: 935, y: 401)
         cursor.move(to: tipAsk, at: 14.15, dur: 0.7)
         var askToast: IslandView?
         at(15.3) { [unowned self] in self.fx.flurry(at: tipAsk, in: fxLayer, scale: tk) }
@@ -314,7 +316,7 @@ final class Film {
             askToast = self.fx.toast(.waiting, title: "Claude has a question", subtitle: "confetti — One more thing: ship it as v1.5.0?",
                                      screen: screen, notch: notchW, top: top, in: toasts, scale: tk)
         }
-        let tipToast = CGPoint(x: 760, y: 652)
+        let tipToast = CGPoint(x: 905, y: 893)
         cursor.move(to: tipToast, at: 16.75, dur: 0.78)
         cursor.click(at: 17.62)
         at(17.68) { askToast?.animateOut {} }
@@ -343,7 +345,7 @@ final class Film {
     private func caption(_ s: String, from: Double, to: Double, overlay: CALayer, k: CGFloat) {
         let ti = renderText(s, font: Fonts.sans(34, .semibold), color: white(0.96), scale: 1.5 * k)
         let pill = roundedBox(CGRect(x: 0, y: 0, width: ti.advance + 64, height: 76), radius: 38,
-                              fill: rgb(0.04, 0.04, 0.06, 0.78), border: white(0.14), borderWidth: 1.5)
+                              fill: rgb(0.05, 0.05, 0.07, 0.96), border: white(0.14), borderWidth: 1.5)
         pill.shadowColor = black(1)
         pill.shadowOpacity = 0.4
         pill.shadowRadius = 24

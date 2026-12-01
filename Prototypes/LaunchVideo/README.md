@@ -26,6 +26,30 @@ Files
 - `CursorStage.swift`: scenes 1, 2 and 5 (cold open, the three pop styles, end card).
 - `Displays.swift`: scene 4 (the cannons, then three displays in perspective).
 
+Accuracy (checked 2026-12-01)
+- `LaunchVideo compare <dir>` puts three pops side by side on black, lined up by host time:
+  - A is the app itself (`ConfettiController`, `-p pop` party), on screen.
+  - B is the film's pop code in a real overlay window, on screen.
+  - C is this renderer.
+  
+  A and B are recorded with ScreenCaptureKit, this process's windows only, and the comparison shows
+  a black card on the built-in display for ~7 s.
+- Timing, reach, spread, piece size and the tip effects match.
+- Piece count did not match at first. The renderer releases pieces in whole frame steps, and a burst
+  closed at exactly 0.08 s showed ~20 pieces against ~40 on screen. On screen the app's stop lands
+  about a frame later. `Effects.screenLag` (0.02 s) closes every burst that much later, which brings
+  the count to 41 against the screen's 40. This was measured for the pop only; the same lag is
+  applied to the snow cannon and the cannons.
+- Staging that differs from real use:
+  - The camera zooms in on the cursor scenes.
+  - The close-ups of the three pop styles run 4× slower, and say so on screen. The cold open, the
+    rapid fire, the desk scene, the cannons and the end card run at real speed.
+- Matching real use:
+  - The cursor is the real arrow's size (`Cursor.real`).
+  - Pops and snow are clipped to the same overlay window the app opens (`Effects.window`).
+  - The desk scene uses a measured MacBook screen: 1710 pt wide, 37.5 pt top inset, 208 pt notch.
+  - The only click is the one on the toast. The app never needs a click to pop.
+
 Gotchas
 - Effects time themselves with `layer.convertTime(CACurrentMediaTime(), from: nil)`; add them after
   `seek(t)` to the layer they belong to, and close burst windows with timeline events.

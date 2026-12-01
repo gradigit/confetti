@@ -20,6 +20,7 @@ struct CLIConfig {
     var popupKind: String?     // done | waiting (default: waiting for flurry, done otherwise)
     var onClick: String?       // shell command run when the toast is clicked
     var activateApp: String?   // bundle id to bring forward when the toast is clicked
+    var focusTTY: String?      // Ghostty terminal (by tty) to bring back when the toast is clicked
 
     // Physics overrides (nil = use base config value)
     var birthRate: Float?
@@ -142,7 +143,7 @@ struct CLIConfig {
                 i += 1
             case "--toast", "--popup":
                 config.popup = true
-            case "--title", "--message", "--app", "--on-click", "--kind":
+            case "--title", "--message", "--app", "--on-click", "--kind", "--focus-tty":
                 guard i + 1 < args.count else {
                     fputs("Error: \(args[i]) requires a value\n", stderr)
                     exit(1)
@@ -152,6 +153,7 @@ struct CLIConfig {
                 case "--message": config.popupMessage = args[i + 1]
                 case "--on-click": config.onClick = args[i + 1]
                 case "--kind": config.popupKind = args[i + 1].lowercased()
+                case "--focus-tty": config.focusTTY = args[i + 1]
                 default: config.activateApp = args[i + 1]
                 }
                 i += 1
@@ -229,7 +231,8 @@ struct CLIConfig {
           --toast                    Experimental: a toast at the top of the screen (grows out of
                                      the notch). --title, --message set its text; --kind done|waiting;
                                      clicking runs --on-click <shell command> or brings --app
-                                     <bundle id> forward. Done toasts hide after ~6 s; waiting
+                                     <bundle id> forward; --focus-tty <tty> brings back that exact
+                                     Ghostty tab (falls back to --on-click). Done toasts hide after ~6 s; waiting
                                      ones stay until --stop-on-reply/--stop-on-modify fires (2 min cap)
           -v, --version              Show version
           -h, --help                 Show this help
@@ -453,6 +456,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             }
             toast.show()
             popup = toast
+            // Compile the Ghostty focus script now, while the toast animates in (render server), so a
+            // click only sends one Apple Event: ~0.15 s to the right tab instead of ~0.5 s via osascript
+            if let tty = cliConfig.focusTTY {
+                DispatchQueue.main.async { [weak self] in self?.focusScript = Self.ghosttyFocusScript(tty: tty) }
+            }
             if !waiting && cliConfig.duration == nil { scheduleDoneToastHide(after: Self.doneToastSeconds) }
         }
 
@@ -497,8 +505,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var hideTimer: DispatchSourceTimer?
 
-    /// Clicking the toast: run --on-click, or bring --app forward.
+    private var focusScript: NSAppleScript?
+
+    /// `tell Ghostty to focus the terminal on <tty>, then activate`, compiled; nil for anything that isn't a tty.
+    static func ghosttyFocusScript(tty: String) -> NSAppleScript? {
+        guard tty.range(of: #"^/dev/ttys?[0-9]+$"#, options: .regularExpression) != nil else { return nil }
+        let script = NSAppleScript(source: """
+            tell application id "com.mitchellh.ghostty"
+                focus (first terminal whose tty is "\(tty)")
+                activate
+            end tell
+            """)
+        var error: NSDictionary?
+        return script?.compileAndReturnError(&error) == true ? script : nil
+    }
+
+    /// Clicking the toast: focus the Ghostty tab (--focus-tty), else run --on-click, or bring --app forward.
     private func runClickAction() {
+        if cliConfig.focusTTY != nil {
+            var error: NSDictionary?
+            if let script = focusScript ?? cliConfig.focusTTY.flatMap(Self.ghosttyFocusScript(tty:)) {
+                script.executeAndReturnError(&error)
+                if error == nil { return }
+            }
+        }
         if let cmd = cliConfig.onClick {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/sh")

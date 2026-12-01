@@ -23,22 +23,21 @@ extension Film {
         var fx = self.fx
         fx.map = clock
 
-        let cursor = Cursor(at: CGPoint(x: 1050, y: 230), size: 1.45, scale: 2.8 * S)
+        let cursor = Cursor(at: CGPoint(x: 1050, y: 230), size: Cursor.real, scale: 2.8 * S)
         world.addSublayer(cursor.layer)
         every { t in cursor.update(t) }
         cursor.show(0.12, until: 10.4)
         cursor.show(26.0, until: 29.4)
 
         func shot(_ t: Double, _ style: PopStyle, aim: Float, tip: CGPoint, slow: Double? = nil) {
-            cursor.click(at: t - 0.03)
-            if let slow { clock.slow(at: t - 0.04, speed: 0.27, hold: slow) }
+            if let slow { clock.slow(at: t - 0.04, speed: 0.25, hold: slow) }
             at(t) { fx.pop(style, aim: aim, at: tip, in: fxLayer, scale: tex) }
         }
 
         // 1 · Cold open: close on the cursor, a click, a slow-motion pop, pull back to the name
         let tip0 = CGPoint(x: 960, y: 300)
         cursor.move(to: tip0, at: 0.15, dur: 0.65)
-        shot(0.92, .party, aim: 96, tip: tip0, slow: 0.6)
+        shot(0.92, .party, aim: 96, tip: tip0)
 
         let (name, dot) = wordmark(size: 184, scale: 2.4 * k)
         add(name.layer, to: overlay, at: CGPoint(x: 960, y: 650))
@@ -102,6 +101,16 @@ extension Film {
         let rapid = Pieces("A new upward angle, every time.", font: Fonts.sans(52, .bold), color: white(1), kern: -0.8, scale: 1.5 * k)
         add(rapid.layer, to: overlay, at: CGPoint(x: 960, y: 150))
         every { t in rapid.animate(t, start: 8.85, end: 10.2, stagger: 0.04) }
+        let slowTag = commandPill("4× slower", size: 24, k: k)
+        let realTag = commandPill("real speed", size: 24, k: k)
+        for tag in [slowTag, realTag] {
+            add(tag, to: overlay, at: CGPoint(x: W - 64 - tag.bounds.width / 2, y: 1012))
+        }
+        every { t in
+            let slow = t > 3 && t < 8.6 ? clamp01((1 - clock.speed(t)) / 0.6) : 0
+            slowTag.opacity = Float(easeInOut(slow))
+            realTag.opacity = Float(window(t, 8.9, 10.15, fadeIn: 0.3, fadeOut: 0.3))
+        }
 
         // 5 · End card
         cam.cut(zoom: 1, focus: CGPoint(x: 960, y: 540), at: 24.0)
@@ -118,10 +127,7 @@ extension Film {
         every { t in
             let p = easeOut5(prog(t, 25.85, 0.8))
             brew.opacity = Float(p)
-            var s: CGFloat = 1
-            let d = t - 27.12
-            if d >= 0 && d < 0.3 { s = 1 - 0.03 * CGFloat(sin(d / 0.3 * .pi)) }
-            brew.setAffineTransform(CGAffineTransform(translationX: 0, y: (1 - CGFloat(p)) * -20).scaledBy(x: s, y: s))
+            brew.setAffineTransform(CGAffineTransform(translationX: 0, y: (1 - CGFloat(p)) * -20))
         }
         let url = Pieces("github.com/gradigit/confetti", font: Fonts.mono(30, .medium), color: white(0.55), scale: 1.5 * k)
         add(url.layer, to: overlay, at: CGPoint(x: 960, y: 290))

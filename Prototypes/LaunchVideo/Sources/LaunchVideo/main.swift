@@ -16,6 +16,13 @@ guard args.count >= 3 else {
     print("usage: LaunchVideo stills <dir> <t1,t2,…> [--scale 1] | video <out.mp4> [--scale 2] [--crf 14]")
     exit(2)
 }
+if args[1] == "compare" {
+    Task { @MainActor in
+        do { try await runCompare(dir: args[2]) } catch { print("compare failed: \(error)"); exit(1) }
+        exit(0)
+    }
+    NSApplication.shared.run()
+}
 let scale = CGFloat(Double(opt("--scale", args[1] == "video" ? "2" : "1"))!)
 let fps = 60.0
 let film = Film(scale: scale)
