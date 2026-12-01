@@ -26,7 +26,7 @@ public final class IslandToast {
 
     public init(kind: Kind, title: String, subtitle: String?, near point: CGPoint,
                 windowLevel: WindowLevel = .statusBar) {
-        let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+        let screen = NSScreen.containing(point) ?? NSScreen.screens[0]
         let geometry = IslandGeometry(screen: screen, hasSubtitle: !(subtitle ?? "").isEmpty)
         panel = IslandPanel(contentRect: geometry.windowFrame, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
@@ -203,20 +203,24 @@ private final class IslandView: NSView {
 
         let textX = iconFrame.maxX + 12
         let textW = c.width - textX - 40
-        let hasSub = !(subtitle ?? "").isEmpty
-        let titleLayer = Self.text(title, size: 13, weight: .semibold, color: CGColor(gray: 1, alpha: 1), scale: scale)
-        let titleH: CGFloat = 17
-        if hasSub, let subtitle {
-            let subLayer = Self.text(subtitle, size: 12, weight: .regular, color: CGColor(gray: 1, alpha: 0.62), scale: scale)
-            subLayer.isWrapped = true
-            let subH: CGFloat = 30
-            let block = titleH + 1 + subH
-            let y0 = c.midY - block / 2
+        let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        let subFont = NSFont.systemFont(ofSize: 12)
+        let titleLayer = Self.text(title, font: titleFont, color: CGColor(gray: 1, alpha: 1), scale: scale)
+        // Line boxes from the real font metrics; CATextLayer draws from the top of its frame
+        let titleH = ceil(titleFont.ascender - titleFont.descender)
+        let subLine = ceil(subFont.ascender - subFont.descender + subFont.leading)
+        if let subtitle, !subtitle.isEmpty {
+            let lines = min(2, Self.lineCount(subtitle, font: subFont, width: textW))
+            let subLayer = Self.text(subtitle, font: subFont, color: CGColor(gray: 1, alpha: 0.62), scale: scale)
+            subLayer.isWrapped = lines > 1
+            let subH = subLine * CGFloat(lines)
+            let gap: CGFloat = 2
+            let y0 = round(c.midY - (titleH + gap + subH) / 2)
             subLayer.frame = CGRect(x: textX, y: y0, width: textW, height: subH)
-            titleLayer.frame = CGRect(x: textX, y: y0 + subH + 1, width: textW, height: titleH)
+            titleLayer.frame = CGRect(x: textX, y: y0 + subH + gap, width: textW, height: titleH)
             content.addSublayer(subLayer)
         } else {
-            titleLayer.frame = CGRect(x: textX, y: c.midY - titleH / 2, width: textW, height: titleH)
+            titleLayer.frame = CGRect(x: textX, y: round(c.midY - titleH / 2), width: textW, height: titleH)
         }
         content.addSublayer(titleLayer)
 
@@ -270,9 +274,10 @@ private final class IslandView: NSView {
     private func addInnerSnow() {
         let e = CAEmitterLayer()
         e.frame = content.bounds
-        e.emitterShape = .line
-        e.emitterPosition = CGPoint(x: content.bounds.midX, y: content.bounds.maxY - 2)   // born inside the pill
-        e.emitterSize = CGSize(width: content.bounds.width, height: 1)
+        e.emitterShape = .rectangle                 // born anywhere in the pill, so no dotted row at the top
+        e.emitterMode = .surface
+        e.emitterPosition = CGPoint(x: content.bounds.midX, y: content.bounds.midY)
+        e.emitterSize = content.bounds.size
         let images = FlakeImages(scale: scale)
         let cell = CAEmitterCell()
         cell.contents = images.dot
@@ -285,8 +290,9 @@ private final class IslandView: NSView {
         cell.velocityRange = 4
         cell.emissionLongitude = -.pi / 2
         cell.emissionRange = 0.5
-        cell.color = CGColor(gray: 1, alpha: 0.4)
+        cell.color = CGColor(gray: 1, alpha: 0.35)
         cell.alphaRange = 0.2
+        cell.alphaSpeed = -0.08
         e.emitterCells = [cell]
         e.beginTime = CACurrentMediaTime() - 5           // already drifting
         content.insertSublayer(e, at: 0)
@@ -475,11 +481,18 @@ private final class IslandView: NSView {
 
     // MARK: Drawing helpers
 
-    private static func text(_ s: String, size: CGFloat, weight: NSFont.Weight, color: CGColor, scale: CGFloat) -> CATextLayer {
+    private static func lineCount(_ s: String, font: NSFont, width: CGFloat) -> Int {
+        let r = (s as NSString).boundingRect(with: CGSize(width: width, height: 1000),
+                                             options: [.usesLineFragmentOrigin], attributes: [.font: font])
+        let line = font.ascender - font.descender + font.leading
+        return max(1, Int((r.height / line).rounded()))
+    }
+
+    private static func text(_ s: String, font: NSFont, color: CGColor, scale: CGFloat) -> CATextLayer {
         let t = CATextLayer()
         t.string = s
-        t.font = NSFont.systemFont(ofSize: size, weight: weight)
-        t.fontSize = size
+        t.font = font
+        t.fontSize = font.pointSize
         t.foregroundColor = color
         t.truncationMode = .end
         t.contentsScale = scale

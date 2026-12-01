@@ -223,9 +223,7 @@ public final class ConfettiController {
     /// Returns seconds until the last particle is gone.
     private func addPop(screens: [NSScreen]) -> TimeInterval {
         let origin = popOrigin ?? NSEvent.mouseLocation
-        guard let screen = screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
-                ?? NSScreen.screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
-                ?? screens.first else { return 0 }
+        guard let screen = NSScreen.containing(origin) ?? screens.first else { return 0 }
         var params = BurstParameters(config: config, angles: angles, intensity: intensity,
                                      burstWindow: emissionDuration)
         guard params.perCannon > 0 else { return 0 }
@@ -293,9 +291,7 @@ public final class ConfettiController {
     private func addFlurry(screens: [NSScreen]) -> TimeInterval {
         let origin = popOrigin ?? NSEvent.mouseLocation
         guard intensity > 0,
-              let screen = screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
-                ?? NSScreen.screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
-                ?? screens.first else { return 0 }
+              let screen = NSScreen.containing(origin) ?? screens.first else { return 0 }
         let r = FlurryEffect.reach
         var rect = CGRect(x: origin.x - r.side, y: origin.y - r.down, width: 2 * r.side, height: r.up + r.down)
         let f = screen.frame
@@ -465,5 +461,20 @@ public final class ConfettiController {
         emitters.removeAll()
         blizzardCompletedCount = 0
         hasFired = false
+    }
+}
+
+extension NSScreen {
+    /// The screen showing `point` (global, y up). Edges count, so the top row of pixels (the menu
+    /// bar, where the cursor often is near the notch) belongs to its screen; a point between
+    /// screens goes to the nearest one.
+    public static func containing(_ point: CGPoint) -> NSScreen? {
+        let all = NSScreen.screens
+        if let s = all.first(where: { $0.frame.insetBy(dx: -1, dy: -1).contains(point) }) { return s }
+        func distance(_ r: CGRect) -> CGFloat {
+            let dx = max(r.minX - point.x, 0, point.x - r.maxX), dy = max(r.minY - point.y, 0, point.y - r.maxY)
+            return dx * dx + dy * dy
+        }
+        return all.min { distance($0.frame) < distance($1.frame) }
     }
 }
