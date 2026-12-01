@@ -13,6 +13,10 @@ struct CLIConfig {
     var windowLevel: String?
     var stopOnModify: String?
     var popStyle: String?   // party, glint, streak, or rotate (default)
+    var popup = false       // experimental: frosted card beside the cursor
+    var popupTitle: String?
+    var popupMessage: String?
+    var activateApp: String?   // bundle id to bring forward when the card is clicked
 
     // Physics overrides (nil = use base config value)
     var birthRate: Float?
@@ -133,6 +137,19 @@ struct CLIConfig {
                 }
                 config.popStyle = args[i + 1].lowercased()
                 i += 1
+            case "--popup":
+                config.popup = true
+            case "--title", "--message", "--app":
+                guard i + 1 < args.count else {
+                    fputs("Error: \(args[i]) requires a value\n", stderr)
+                    exit(1)
+                }
+                switch args[i] {
+                case "--title": config.popupTitle = args[i + 1]
+                case "--message": config.popupMessage = args[i + 1]
+                default: config.activateApp = args[i + 1]
+                }
+                i += 1
             case "--stop-on-modify":
                 if i + 1 < args.count {
                     config.stopOnModify = args[i + 1]
@@ -195,6 +212,9 @@ struct CLIConfig {
           --stop-on-modify <path>    Stop when file is modified (for hook integration)
           --pop-style <name>         With -p pop: party, glint, streak, or rotate (default: rotate,
                                      cycles through the three on each run)
+          --popup                    Experimental: a small card beside the cursor (with flurry
+                                     snow unless -p is given). --title, --message set its text;
+                                     --app <bundle id> is brought forward when it's clicked
           -v, --version              Show version
           -h, --help                 Show this help
 
@@ -224,6 +244,7 @@ struct CLIConfig {
           confetti                                  Fire confetti on all screens
           confetti -p intense                       Use intense preset
           confetti -p pop                           Little burst at the mouse cursor
+          confetti -p flurry --stop-on-modify f     Snow around the cursor until f changes
           confetti -p blizzard                      Interactive snow with accumulation
           confetti -p blizzard --stop-on-modify f   Stop blizzard when file f changes
           confetti --window-level floating          Use floating window level
@@ -252,7 +273,7 @@ func resolveConfig(cli: CLIConfig) -> ConfettiConfig {
     }
 
     // 3. Apply preset (overrides config file)
-    if let presetName = cli.preset, let preset = ConfettiConfig.preset(named: presetName) {
+    if let presetName = cli.preset ?? (cli.popup ? "flurry" : nil), let preset = ConfettiConfig.preset(named: presetName) {
         config = preset
     }
 
@@ -373,6 +394,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             emissionDuration = 5.0
         case .pop:
             emissionDuration = 0.08     // one quick pop (shorter can end before the first frame)
+        case .flurry:
+            emissionDuration = 0        // continuous until stopped
         case .blizzard:
             emissionDuration = 0
         }
@@ -394,28 +417,69 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 NSApp.terminate(nil)
             }
         }
-        controller?.fire(on: screens)
-
-        // Non-blizzard --stop-on-modify: watch file and exit on change
-        if let watchPath = cliConfig.stopOnModify {
-            transcriptWatcher = TranscriptWatcher(path: watchPath)
-            transcriptWatcher?.onChange = { [weak self] in
+        if config.emissionStyle == .flurry {
+            // Flurry runs until stopped, then fades out; onComplete fires after the fade
+            controller?.onComplete = { [weak self] in
                 self?.controller?.cleanup()
                 NSApp.terminate(nil)
             }
         }
+        let cursor = NSEvent.mouseLocation
+        controller?.fire(on: screens)
 
-        // Explicit --duration overrides the automatic exit. Precise timer: asyncAfter on an idle
-        // app fires ~5% late, which kept an empty overlay up for a few hundred ms.
-        if let duration = cliConfig.duration {
+        if cliConfig.popup {
+            let card = PopupCard(title: cliConfig.popupTitle ?? "Claude needs your input",
+                                 message: cliConfig.popupMessage, near: cursor, windowLevel: windowLevel)
+            card.onClick = { [weak self] in
+                if let id = self?.cliConfig.activateApp,
+                   let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+                    app.activate(options: [])
+                }
+                self?.finish()
+            }
+            card.show()
+            popup = card
+        }
+
+        // Non-blizzard --stop-on-modify: watch file and finish on change
+        if let watchPath = cliConfig.stopOnModify {
+            transcriptWatcher = TranscriptWatcher(path: watchPath)
+            transcriptWatcher?.onChange = { [weak self] in self?.finish() }
+        }
+
+        // Explicit --duration overrides the automatic exit (flurry and the popup default to 2 min).
+        // Precise timer: asyncAfter on an idle app fires ~5% late.
+        let cap = cliConfig.duration ?? (config.emissionStyle == .flurry || cliConfig.popup ? Self.waitingCap : nil)
+        if let duration = cap {
             let timer = DispatchSource.makeTimerSource(queue: .main)
             timer.schedule(deadline: .now() + duration, leeway: .milliseconds(1))
-            timer.setEventHandler { [weak self] in
-                self?.controller?.cleanup()
-                NSApp.terminate(nil)
-            }
+            timer.setEventHandler { [weak self] in self?.finish() }
             timer.resume()
             exitTimer = timer
+        }
+    }
+
+    /// How long flurry / the popup wait for an answer before going away on their own
+    static let waitingCap: TimeInterval = 120
+
+    var popup: PopupCard?
+    private var finishing = false
+
+    /// Ends the run: flurry snow and the popup fade out gracefully; everything else stops at once.
+    func finish() {
+        guard !finishing else { return }
+        finishing = true
+        exitTimer?.cancel()
+        transcriptWatcher = nil
+        let flurry = controller?.config.emissionStyle == .flurry
+        popup?.dismiss { if !flurry { NSApp.terminate(nil) } }
+        if flurry {
+            controller?.stopGracefully()
+        } else if popup == nil {
+            controller?.cleanup()
+            NSApp.terminate(nil)
+        } else {
+            controller?.cleanup()
         }
     }
 

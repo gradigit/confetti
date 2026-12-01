@@ -102,6 +102,11 @@ public final class ConfettiController {
             scheduleCompletion(after: duration)
             return
         }
+        if config.emissionStyle == .flurry {
+            addFlurry(screens: targetScreens)
+            duration = .infinity        // runs until stopGracefully()
+            return
+        }
 
         // Create windows
         for screen in targetScreens {
@@ -122,7 +127,7 @@ public final class ConfettiController {
         case .curtain:
             addCurtainEmitters()
             duration = emissionDuration + TimeInterval(config.lifetime)
-        case .blizzard, .pop:
+        case .blizzard, .pop, .flurry:
             return  // handled above
         }
         scheduleCompletion(after: duration)
@@ -281,6 +286,67 @@ public final class ConfettiController {
         PopEffects.add(look, at: local, to: root, colors: params.colors, scale: scale)
         CATransaction.commit()
         scheduleEmissionStop()
+    }
+
+    // MARK: - Flurry
+
+    private func addFlurry(screens: [NSScreen]) {
+        let origin = popOrigin ?? NSEvent.mouseLocation
+        guard intensity > 0,
+              let screen = screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
+                ?? NSScreen.screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
+                ?? screens.first else { return }
+        let r = FlurryEffect.reach
+        var rect = CGRect(x: origin.x - r.side, y: origin.y - r.down, width: 2 * r.side, height: r.up + r.down)
+        let f = screen.frame
+        rect.origin.x = min(max(rect.minX, f.minX), max(f.minX, f.maxX - rect.width))
+        rect.origin.y = min(max(rect.minY, f.minY), max(f.minY, f.maxY - rect.height))
+        rect = rect.intersection(f)
+
+        let window = ConfettiWindow(rect: rect, windowLevel: windowLevel)
+        window.orderFrontRegardless()
+        windows.append(window)
+        guard let root = window.contentView?.layer else { return }
+        let local = CGPoint(x: origin.x - rect.minX, y: origin.y - rect.minY)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let emitter = FlurryEffect.makeEmitter(at: local, in: root.bounds, scale: screen.backingScaleFactor)
+        emitter.birthRate = intensity
+        emitter.beginTime = CACurrentMediaTime() - FlurryEffect.prewarm   // already falling on the first frame
+        root.addSublayer(emitter)
+        emitters.append(emitter)
+        let fadeIn = CABasicAnimation(keyPath: "opacity")
+        fadeIn.fromValue = 0
+        fadeIn.toValue = 1
+        fadeIn.duration = 0.6
+        root.add(fadeIn, forKey: "in")
+        CATransaction.commit()
+    }
+
+    private var isStopping = false
+
+    /// Stops emitting and fades everything out over `fade` seconds, then cleans up and calls
+    /// `onComplete`. For `.flurry` (which otherwise runs forever); works for any style.
+    public func stopGracefully(fade: TimeInterval = 1.2) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        guard !isStopping else { return }
+        isStopping = true
+        completionTimer?.cancel()
+        completionTimer = nil
+        guard !windows.isEmpty else { duration = 0; scheduleCompletion(after: 0); return }
+        stopEmission()
+        for window in windows {
+            guard let root = window.contentView?.layer else { continue }
+            let out = CABasicAnimation(keyPath: "opacity")
+            out.fromValue = root.presentation()?.opacity ?? 1
+            out.toValue = 0
+            out.duration = fade
+            out.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            root.opacity = 0
+            root.add(out, forKey: "out")
+        }
+        duration = fade
+        scheduleCompletion(after: fade)
     }
 
     /// The 1.2.0 cannons: plain CAEmitterLayer physics (constant gravity, no drag).

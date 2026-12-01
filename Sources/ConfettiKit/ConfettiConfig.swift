@@ -30,6 +30,8 @@ public enum EmissionStyle {
     case blizzard
     /// A small party-popper burst at the mouse cursor, on that screen only
     case pop
+    /// Soft snowfall around the mouse cursor that keeps going until stopped
+    case flurry
 }
 
 /// Configuration for confetti emission.
@@ -196,6 +198,17 @@ public struct ConfettiConfig {
         emissionStyle: .pop
     )
 
+    /// Soft snowfall around the mouse cursor, until stopped (e.g. `--stop-on-modify`). For "waiting
+    /// for you" moments. Physics values are unused; the look is fixed in `FlurryEffect`.
+    public static let flurry = ConfettiConfig(
+        birthRate: 20,
+        lifetime: 7,
+        velocity: 40,
+        colors: [.white],
+        shapes: [.circle],
+        emissionStyle: .flurry
+    )
+
     /// All available presets by name
     private static let presets: [(name: String, config: ConfettiConfig)] = [
         ("default", .default),
@@ -205,6 +218,7 @@ public struct ConfettiConfig {
         ("fireworks", .fireworks),
         ("blizzard", .blizzard),
         ("pop", .pop),
+        ("flurry", .flurry),
     ]
 
     /// Returns a preset by name, or nil if not found

@@ -12,6 +12,7 @@ struct Options {
     var lightBackdrop = false
     var preset = "default"
     var popStyle = "party"
+    var popup = false
     var snapTimes: [Double] = [0.3, 0.7, 1.3, 2.2, 3.2]
     var popAt: CGPoint?         // fraction of the main screen (x, y from bottom-left)
     var snapDir: String?        // with --backdrop: PNGs of this app's own windows only (main screen)
@@ -46,6 +47,7 @@ struct Options {
             case "--preset":
                 guard let v = args.next() else { fail("--preset NAME") }
                 o.preset = v
+            case "--popup": o.popup = true
             case "--pop-style":
                 guard let v = args.next() else { fail("--pop-style NAME") }
                 o.popStyle = v
@@ -114,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let options = Options.parse()
     let stats = Stats()
     var controller: ConfettiController?
+    var popupCard: PopupCard?
     var overlays: [MetalOverlay] = []
     var layerOverlays: [LayerOverlay] = []
     var bakedOverlays: [BakedOverlay] = []
@@ -167,10 +170,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pop = config.emissionStyle == .pop
         let c = ConfettiController(config: config, emissionDuration: pop ? (Double(ProcessInfo.processInfo.environment["POP_EMIT"] ?? "0.08") ?? 0.08) : 0.15, intensity: 1.0, windowLevel: .statusBar)
         if pop { c.popStyle = PopStyle(rawValue: options.popStyle) ?? .party }
-        if pop, let f = options.popAt, let main = NSScreen.screens.first {
+        if pop || config.emissionStyle == .flurry, let f = options.popAt, let main = NSScreen.screens.first {
             c.popOrigin = CGPoint(x: main.frame.minX + main.frame.width * f.x, y: main.frame.minY + main.frame.height * f.y)
         }
         c.fire(on: screens)
+        if options.popup, let main = NSScreen.screens.first {
+            let f = options.popAt ?? CGPoint(x: 0.5, y: 0.5)
+            let at = CGPoint(x: main.frame.minX + main.frame.width * f.x, y: main.frame.minY + main.frame.height * f.y)
+            let card = PopupCard(title: "Claude has a question",
+                                 message: "Which snow look do you prefer for the waiting state: the crystal flurry or the softer dots?",
+                                 near: at)
+            card.show()
+            popupCard = card
+        }
         CATransaction.flush()
         stats.firstCommit = Date()
         stats.spawned = ConfettiEmitter.estimatedParticleCount(config: config, emissionDuration: 0.15) * screens.count

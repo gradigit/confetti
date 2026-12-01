@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Confetti and snow for Claude Code hooks.
 
-    confetti_hook.py stop [preset]        Stop hook: confetti when a turn of real work finishes
-    confetti_hook.py permission [preset]  PermissionRequest hook: snow while Claude waits for you
+    confetti_hook.py stop [preset]                  Stop hook: confetti when a turn of real work finishes
+    confetti_hook.py permission [preset] [--popup]  PermissionRequest hook: snow while Claude waits for you
+    confetti_hook.py question [preset] [--popup]    PreToolUse hook (matcher AskUserQuestion): same,
+                                                    the moment Claude asks you something
 
-Presets default to the cannons (`stop`) and `snow` (`permission`). Install:
+Presets default to the cannons (`stop`) and `flurry` (`permission`, `question`: snow around the
+cursor until you answer). `--popup` (experimental) adds a small card beside the cursor showing the
+question or the command waiting for permission; clicking it brings your terminal back. Install:
 
     mkdir -p ~/.claude/hooks
     curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
@@ -17,8 +21,9 @@ Rules:
   `"entrypoint": "sdk-cli"` in their transcript; interactive ones write `"cli"`. Anything else is skipped.
 - Stop: skipped for subagents (`agent_id` set), stop-hook continuations, turns shorter than
   MIN_TURN_SECONDS, and while another burst is still on screen (one at a time across sessions).
-- Permission: one effect per session, so one session's request doesn't end another session's.
-  It stops when the transcript changes (you answered); `snow` also ends on its own after ~12 s.
+- Permission / question: one effect per session, so one session's request doesn't end another
+  session's, and a question that also triggers a permission request doesn't restart it. It stops
+  when the transcript changes (you answered); `flurry` and the popup give up after 2 minutes.
 - No sounds of its own: Claude Code's own notification is the sound. (Hooks have no terminal,
   so a `printf '\\a'` bell from a hook never rings.)
 
@@ -127,9 +132,31 @@ def clean_finished_snow():
                 pass
 
 
+TERMINALS = {   # TERM_PROGRAM → bundle id, when the terminal doesn't set __CFBundleIdentifier
+    "ghostty": "com.mitchellh.ghostty", "iTerm.app": "com.googlecode.iterm2",
+    "Apple_Terminal": "com.apple.Terminal", "WezTerm": "com.github.wez.wezterm",
+    "vscode": "com.microsoft.VSCode", "WarpTerminal": "dev.warp.Warp-Stable",
+}
+
+
+def popup_text(mode, event):
+    """(title, message) for the card."""
+    tool_input = event.get("tool_input") or {}
+    if mode == "question":
+        questions = tool_input.get("questions") or []
+        q = questions[0].get("question", "") if questions and isinstance(questions[0], dict) else ""
+        return "Claude has a question", q
+    name = event.get("tool_name") or "a tool"
+    detail = tool_input.get("description") or tool_input.get("command") or tool_input.get("file_path") or ""
+    return f"Claude wants to use {name}", " ".join(str(detail).split())[:300]
+
+
 def main():
-    mode = sys.argv[1] if len(sys.argv) > 1 else ""
-    preset = sys.argv[2] if len(sys.argv) > 2 else None
+    args = sys.argv[1:]
+    popup = "--popup" in args
+    args = [a for a in args if a != "--popup"]
+    mode = args[0] if args else ""
+    preset = args[1] if len(args) > 1 else None
     try:
         event = json.load(sys.stdin)
     except ValueError:
@@ -150,10 +177,22 @@ def main():
             return                      # a burst is still on screen
         start_job(BURST_LABEL, [confetti] + (["-p", preset] if preset else []))
 
-    elif mode == "permission":
+    elif mode in ("permission", "question"):
         clean_finished_snow()
         session = re.sub(r"[^A-Za-z0-9_-]", "", event.get("session_id") or "") or "unknown"
-        start_job(SNOW_PREFIX + session, [confetti, "-p", preset or "snow", "--stop-on-modify", transcript])
+        label = SNOW_PREFIX + session
+        if job_pid(label):
+            return                      # already waiting on this session (question + permission)
+        cmd = [confetti, "-p", preset or "flurry", "--stop-on-modify", transcript]
+        if popup:
+            title, message = popup_text(mode, event)
+            cmd += ["--popup", "--title", title]
+            if message:
+                cmd += ["--message", message]
+            app = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
+            if app:
+                cmd += ["--app", app]
+        start_job(label, cmd)
 
 
 if __name__ == "__main__":
