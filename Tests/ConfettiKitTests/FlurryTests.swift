@@ -8,32 +8,44 @@ final class FlurryTests: XCTestCase {
         XCTAssertEqual(flurry.emissionStyle, .flurry)
     }
 
-    func testEmitterHasThreeDepthLayersThatFadeInAndOut() {
-        let e = FlurryEffect.makeEmitter(at: CGPoint(x: 290, y: 440), in: CGRect(x: 0, y: 0, width: 580, height: 690), scale: 2)
+    func testSnowCannonFiresUpwardAndFades() {
+        let e = FlurryEffect.makeCannon(at: CGPoint(x: 260, y: 300), in: CGRect(x: 0, y: 0, width: 520, height: 580), scale: 2)
         let cells = e.emitterCells ?? []
-        XCTAssertEqual(cells.count, 3)
+        XCTAssertEqual(cells.count, 2)
         for c in cells {
-            XCTAssertLessThan(c.emissionLongitude, 0, "falls down")
-            let own = c.value(forKey: "emitterBehaviors") as? [NSObject] ?? []
+            XCTAssertTrue((65...115).contains(c.emissionLongitude * 180 / .pi), "fires upward")
+            // A short burst emits nothing from a cell asked for < 1 particle
+            XCTAssertGreaterThanOrEqual(c.birthRate * FlurryEffect.burstWindow, 1.5)
             if EmitterBurst.isAvailable {
-                XCTAssertTrue(own.contains { ($0.value(forKey: "keyPath") as? String) == "color.alpha" }, "fades in and out")
+                let own = c.value(forKey: "emitterBehaviors") as? [NSObject] ?? []
+                XCTAssertTrue(own.contains { ($0.value(forKey: "keyPath") as? String) == "color.alpha" }, "fades out")
             }
         }
     }
 
-    func testRunsUntilStoppedThenFadesOutAndCompletes() throws {
+    func testFinishesOnItsOwn() throws {
         guard let screen = NSScreen.screens.first else { throw XCTSkip("no display") }
-        let controller = ConfettiController(config: .flurry, emissionDuration: 0)
+        let controller = ConfettiController(config: .flurry, emissionDuration: 0.08)
+        controller.popOrigin = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let done = expectation(description: "onComplete")
+        controller.onComplete = { done.fulfill() }
+        controller.fire(on: [screen])
+        XCTAssertEqual(controller.duration, ConfettiController.popLead + 0.08 + 3.8, accuracy: 1e-3)
+        let w = try XCTUnwrap(NSApplication.shared.windows.last { $0 is ConfettiWindow && $0.isVisible })
+        XCTAssertTrue(screen.frame.contains(w.frame))
+        wait(for: [done], timeout: controller.duration + 2)
+        controller.cleanup()
+    }
+
+    func testStopGracefullyMidShotCompletesOnce() throws {
+        guard let screen = NSScreen.screens.first else { throw XCTSkip("no display") }
+        let controller = ConfettiController(config: .flurry, emissionDuration: 0.08)
         controller.popOrigin = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
         var completions = 0
         let done = expectation(description: "onComplete")
         controller.onComplete = { completions += 1; done.fulfill() }
         controller.fire(on: [screen])
-        XCTAssertEqual(controller.duration, .infinity)
-        let w = try XCTUnwrap(NSApplication.shared.windows.last { $0 is ConfettiWindow && $0.isVisible })
-        XCTAssertTrue(screen.frame.contains(w.frame))
-
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         controller.stopGracefully(fade: 0.2)
         controller.stopGracefully(fade: 0.2)        // second call is ignored
         wait(for: [done], timeout: 2)

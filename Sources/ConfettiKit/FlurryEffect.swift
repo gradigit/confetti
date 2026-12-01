@@ -1,77 +1,104 @@
 import AppKit
 import QuartzCore
 
-/// A soft snowfall around the cursor: flakes materialize in the air above and around it, drift down
-/// with a gentle sway and fade out, in three depth layers (crystal flakes, small flakes, faint distant
-/// specks). One `CAEmitterLayer` in a small window; the render server does all the work.
+/// A small snow cannon at the cursor: one soft shot of ~22 snowflakes in a random upward direction
+/// that float down slowly with a sway and fade, plus a faint frosty puff at the tip. The snow
+/// counterpart to `pop`, for "waiting for you" moments. One `CAEmitterLayer`; the render server does
+/// the work.
 enum FlurryEffect {
 
-    /// Window around the cursor: snow appears in a cloud above/around it and falls past it.
-    static let reach = (side: CGFloat(290), up: CGFloat(250), down: CGFloat(440))
-    /// Region (relative to the cursor) where flakes appear
-    static let cloud = CGRect(x: -200, y: -40, width: 400, height: 270)
-    /// Seconds of snowfall simulated before the first frame, so it starts already falling
-    static let prewarm: CFTimeInterval = 3
+    /// Window around the cursor
+    static let reach = (side: CGFloat(260), up: CGFloat(280), down: CGFloat(300))
+    static let lifeMax: Float = 3.8
+    static let burstWindow: Float = 0.08
 
-    static func makeEmitter(at cursor: CGPoint, in bounds: CGRect, scale: CGFloat) -> CAEmitterLayer {
+    /// Flakes per shot: crystal flakes and small round flakes
+    static let crystals = 8, dots = 14
+
+    static func makeCannon(at tip: CGPoint, in bounds: CGRect, scale: CGFloat) -> CAEmitterLayer {
         let e = CAEmitterLayer()
         e.frame = bounds
-        e.emitterShape = .rectangle
-        e.emitterMode = .surface
-        e.emitterPosition = CGPoint(x: cursor.x + cloud.midX, y: cursor.y + cloud.midY)
-        e.emitterSize = cloud.size
+        e.emitterPosition = tip
+        e.emitterShape = .point
         e.renderMode = .oldestFirst
         e.seed = arc4random()
 
+        let aim = CGFloat.random(in: 65...115) * .pi / 180
         let images = FlakeImages(scale: scale)
-        // (image, size pt, birth/s, fall pt/s, life s, alpha, sway Hz, spin)
-        let layers: [(CGImage, CGFloat, Float, CGFloat, Float, Float, Float, CGFloat)] = [
-            (images.crystal, 15, 2.6, 52, 6.5, 1.0, 0.32, 0.7),
-            (images.dot, 6, 9, 40, 7.5, 0.92, 0.42, 0),
-            (images.dot, 3.2, 8, 24, 8.5, 0.5, 0.55, 0),
+        // (image, size pt, count, alpha, sway Hz, spin)
+        let kinds: [(CGImage, CGFloat, Int, Float, Float, CGFloat)] = [
+            (images.crystal, 11, crystals, 0.9, 0.45, 1.2),
+            (images.dot, 4.5, dots, 0.8, 0.6, 0),
         ]
         var cells: [CAEmitterCell] = []
-        for (i, l) in layers.enumerated() {
+        for k in kinds {
             let c = CAEmitterCell()
-            c.name = "flake\(i)"
-            c.contents = l.0
+            c.contents = k.0
             c.contentsScale = scale
-            // Images are drawn at a fixed point size; scale them to this layer's flake size
-            c.scale = l.1 / (CGFloat(l.0.width) / scale)
+            c.scale = k.1 / (CGFloat(k.0.width) / scale)
             c.scaleRange = c.scale * 0.3
-            c.birthRate = l.2
-            c.lifetime = l.4
-            c.lifetimeRange = l.4 * 0.2
-            c.velocity = l.3
-            c.velocityRange = l.3 * 0.25
-            c.emissionLongitude = -.pi / 2          // down
-            c.emissionRange = 0.25
-            c.yAcceleration = -l.3 * 0.8            // with drag 0.8 → steady fall at ≈ velocity
+            c.birthRate = Float(k.2) / burstWindow    // ≥ 1 per cell in the burst, or nothing is emitted
+            c.lifetime = lifeMax - 0.3
+            c.lifetimeRange = 0.3
+            c.velocity = 620
+            c.velocityRange = 200
+            c.emissionLongitude = aim
+            c.emissionRange = 70 * .pi / 180
+            c.yAcceleration = -150                    // with drag 3.2: drifts down at ~47 pt/s
             c.spin = 0
-            c.spinRange = l.7
+            c.spinRange = k.5
             c.setValue(CGFloat.pi, forKey: "rotationRange")
+            c.setValue(1.0, forKey: "mass")
+            c.setValue(0.35, forKey: "massRange")
             var own: [NSObject] = []
-            if let wave = EmitterBurst.sway(frequency: l.6, amplitude: i == 0 ? 10 : 7, drag: 0.8) { own.append(wave) }
-            // Fade in where they appear, out before they fall away (no hard edges), peaking at this
-            // layer's alpha so distant specks stay faint
+            if let wave = EmitterBurst.sway(frequency: k.4, amplitude: 9, drag: 3.2) { own.append(wave) }
             if let fade = EmitterBurst.behavior("valueOverLife") {
                 fade.setValue("color.alpha", forKey: "keyPath")
-                fade.setValue([0, l.5, l.5, 0], forKey: "values")
-                fade.setValue([0, 0.14, 0.72, 1], forKey: "locations")
+                fade.setValue([k.3, k.3, 0], forKey: "values")
+                fade.setValue([0, 0.62, 1], forKey: "locations")
                 own.append(fade)
             }
             c.setValue(own, forKey: "emitterBehaviors")
             cells.append(c)
         }
         e.emitterCells = cells
-
-        var behaviors: [NSObject] = []
         if let drag = EmitterBurst.behavior("drag") {
-            drag.setValue(0.8, forKey: "drag")
-            behaviors.append(drag)
+            drag.setValue(3.2, forKey: "drag")
+            e.setValue([drag], forKey: "emitterBehaviors")
         }
-        e.setValue(behaviors, forKey: "emitterBehaviors")
         return e
+    }
+
+    /// A faint frosty puff where the shot leaves the cursor
+    static func addPuff(at tip: CGPoint, to root: CALayer, scale: CGFloat) {
+        let now = CACurrentMediaTime()
+        let d: CGFloat = 30
+        let puff = CAGradientLayer()
+        puff.type = .radial
+        let frost = CGColor(srgbRed: 0.92, green: 0.96, blue: 1, alpha: 0.8)
+        puff.colors = [frost, frost.copy(alpha: 0.3)!, frost.copy(alpha: 0)!]
+        puff.locations = [0, 0.4, 1]
+        puff.startPoint = CGPoint(x: 0.5, y: 0.5)
+        puff.endPoint = CGPoint(x: 1, y: 1)
+        puff.bounds = CGRect(x: 0, y: 0, width: d, height: d)
+        puff.position = tip
+        puff.contentsScale = scale
+        puff.opacity = 0
+        let g = CAAnimationGroup()
+        let s = CAKeyframeAnimation(keyPath: "transform.scale")
+        s.values = [0.3, 1.1, 1.5]
+        s.keyTimes = [0, 0.35, 1]
+        let o = CAKeyframeAnimation(keyPath: "opacity")
+        o.values = [0.9, 0.6, 0]
+        o.keyTimes = [0, 0.35, 1]
+        g.animations = [s, o]
+        g.duration = 0.4
+        g.beginTime = now
+        g.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        g.fillMode = .both
+        g.isRemovedOnCompletion = false
+        puff.add(g, forKey: "puff")
+        root.addSublayer(puff)
     }
 }
 

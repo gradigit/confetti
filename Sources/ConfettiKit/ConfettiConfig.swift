@@ -30,7 +30,7 @@ public enum EmissionStyle {
     case blizzard
     /// A small party-popper burst at the mouse cursor, on that screen only
     case pop
-    /// Soft snowfall around the mouse cursor that keeps going until stopped
+    /// A small snow cannon at the mouse cursor
     case flurry
 }
 

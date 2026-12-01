@@ -12,6 +12,7 @@ struct CLIConfig {
     var saveConfig = false
     var windowLevel: String?
     var stopOnModify: String?
+    var stopOnReply = false   // --stop-on-reply: like --stop-on-modify, but only a new user entry counts
     var popStyle: String?   // party, glint, streak, or rotate (default)
     var popup = false       // experimental: frosted card beside the cursor
     var popupTitle: String?
@@ -150,6 +151,14 @@ struct CLIConfig {
                 default: config.activateApp = args[i + 1]
                 }
                 i += 1
+            case "--stop-on-reply":
+                guard i + 1 < args.count else {
+                    fputs("Error: --stop-on-reply requires a transcript path\n", stderr)
+                    exit(1)
+                }
+                config.stopOnModify = args[i + 1]
+                config.stopOnReply = true
+                i += 1
             case "--stop-on-modify":
                 if i + 1 < args.count {
                     config.stopOnModify = args[i + 1]
@@ -210,6 +219,7 @@ struct CLIConfig {
           -p, --preset <name>        Use a preset configuration
           --window-level <level>     Window level: normal, floating, statusBar (default: statusBar)
           --stop-on-modify <path>    Stop when file is modified (for hook integration)
+          --stop-on-reply <path>     Stop when a Claude Code transcript gets a new user entry
           --pop-style <name>         With -p pop: party, glint, streak, or rotate (default: rotate,
                                      cycles through the three on each run)
           --popup                    Experimental: a small card beside the cursor (with flurry
@@ -313,8 +323,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var exitTimer: DispatchSourceTimer?
     var cliConfig = CLIConfig()
 
+    /// Keeps App Nap from throttling timers and file events. Launched by launchd from a hook,
+    /// confetti counts as a background process; napping delayed the popup's exit by ~10 s.
+    private var activity: NSObjectProtocol?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical],
+                                                         reason: "on-screen effect")
 
         cliConfig = CLIConfig.parse(CommandLine.arguments)
 
@@ -395,7 +411,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         case .pop:
             emissionDuration = 0.08     // one quick pop (shorter can end before the first frame)
         case .flurry:
-            emissionDuration = 0        // continuous until stopped
+            emissionDuration = 0.08     // one soft shot
         case .blizzard:
             emissionDuration = 0
         }
@@ -411,17 +427,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             controller?.popStyle = PopRotation.style(for: cliConfig.popStyle)
         }
         if cliConfig.duration == nil {
-            // Exit as soon as the last particle is gone
+            // Exit as soon as the last particle is gone (unless a popup is still waiting)
             controller?.onComplete = { [weak self] in
                 self?.controller?.cleanup()
-                NSApp.terminate(nil)
-            }
-        }
-        if config.emissionStyle == .flurry {
-            // Flurry runs until stopped, then fades out; onComplete fires after the fade
-            controller?.onComplete = { [weak self] in
-                self?.controller?.cleanup()
-                NSApp.terminate(nil)
+                if self?.popup == nil { NSApp.terminate(nil) }
             }
         }
         let cursor = NSEvent.mouseLocation
@@ -443,13 +452,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Non-blizzard --stop-on-modify: watch file and finish on change
         if let watchPath = cliConfig.stopOnModify {
-            transcriptWatcher = TranscriptWatcher(path: watchPath)
+            transcriptWatcher = TranscriptWatcher(path: watchPath, untilUserEntry: cliConfig.stopOnReply)
             transcriptWatcher?.onChange = { [weak self] in self?.finish() }
         }
 
-        // Explicit --duration overrides the automatic exit (flurry and the popup default to 2 min).
+        // Explicit --duration overrides the automatic exit (the popup waits up to 2 min).
         // Precise timer: asyncAfter on an idle app fires ~5% late.
-        let cap = cliConfig.duration ?? (config.emissionStyle == .flurry || cliConfig.popup ? Self.waitingCap : nil)
+        let cap = cliConfig.duration ?? (cliConfig.popup ? Self.waitingCap : nil)
         if let duration = cap {
             let timer = DispatchSource.makeTimerSource(queue: .main)
             timer.schedule(deadline: .now() + duration, leeway: .milliseconds(1))
@@ -465,22 +474,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var popup: PopupCard?
     private var finishing = false
 
-    /// Ends the run: flurry snow and the popup fade out gracefully; everything else stops at once.
+    /// Ends the run: the popup and anything still on screen fade out, then the process exits.
     func finish() {
         guard !finishing else { return }
         finishing = true
         exitTimer?.cancel()
         transcriptWatcher = nil
-        let flurry = controller?.config.emissionStyle == .flurry
-        popup?.dismiss { if !flurry { NSApp.terminate(nil) } }
-        if flurry {
-            controller?.stopGracefully()
-        } else if popup == nil {
-            controller?.cleanup()
-            NSApp.terminate(nil)
-        } else {
-            controller?.cleanup()
+        let group = DispatchGroup()
+        if let popup {
+            group.enter()
+            popup.dismiss { group.leave() }
         }
+        if let controller {
+            group.enter()
+            controller.onComplete = { [weak controller] in
+                controller?.cleanup()
+                group.leave()
+            }
+            controller.stopGracefully()
+        }
+        group.notify(queue: .main) { NSApp.terminate(nil) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

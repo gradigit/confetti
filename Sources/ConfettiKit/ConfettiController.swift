@@ -103,8 +103,8 @@ public final class ConfettiController {
             return
         }
         if config.emissionStyle == .flurry {
-            addFlurry(screens: targetScreens)
-            duration = .infinity        // runs until stopGracefully()
+            duration = addFlurry(screens: targetScreens)
+            scheduleCompletion(after: duration)
             return
         }
 
@@ -290,12 +290,12 @@ public final class ConfettiController {
 
     // MARK: - Flurry
 
-    private func addFlurry(screens: [NSScreen]) {
+    private func addFlurry(screens: [NSScreen]) -> TimeInterval {
         let origin = popOrigin ?? NSEvent.mouseLocation
         guard intensity > 0,
               let screen = screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
                 ?? NSScreen.screens.first(where: { NSMouseInRect(origin, $0.frame, false) })
-                ?? screens.first else { return }
+                ?? screens.first else { return 0 }
         let r = FlurryEffect.reach
         var rect = CGRect(x: origin.x - r.side, y: origin.y - r.down, width: 2 * r.side, height: r.up + r.down)
         let f = screen.frame
@@ -306,33 +306,43 @@ public final class ConfettiController {
         let window = ConfettiWindow(rect: rect, windowLevel: windowLevel)
         window.orderFrontRegardless()
         windows.append(window)
-        guard let root = window.contentView?.layer else { return }
+        guard let root = window.contentView?.layer else { return 0 }
+        root.display()
+        CATransaction.flush()
         let local = CGPoint(x: origin.x - rect.minX, y: origin.y - rect.minY)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        let emitter = FlurryEffect.makeEmitter(at: local, in: root.bounds, scale: screen.backingScaleFactor)
-        emitter.birthRate = intensity
-        emitter.beginTime = CACurrentMediaTime() - FlurryEffect.prewarm   // already falling on the first frame
-        root.addSublayer(emitter)
-        emitters.append(emitter)
-        let fadeIn = CABasicAnimation(keyPath: "opacity")
-        fadeIn.fromValue = 0
-        fadeIn.toValue = 1
-        fadeIn.duration = 0.6
-        root.add(fadeIn, forKey: "in")
-        CATransaction.commit()
+        let scale = screen.backingScaleFactor
+
+        // Same as pop: fire once the new window is on screen, or a short burst can emit nothing
+        let start = DispatchSource.makeTimerSource(queue: .main)
+        start.schedule(deadline: .now() + Self.popLead, leeway: .milliseconds(1))
+        start.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.popStartTimer = nil
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let emitter = FlurryEffect.makeCannon(at: local, in: root.bounds, scale: scale)
+            emitter.beginTime = CACurrentMediaTime()
+            root.addSublayer(emitter)
+            self.emitters.append(emitter)
+            FlurryEffect.addPuff(at: local, to: root, scale: scale)
+            CATransaction.commit()
+            self.scheduleEmissionStop()
+        }
+        popStartTimer = start
+        start.resume()
+        return Self.popLead + TimeInterval(FlurryEffect.burstWindow + FlurryEffect.lifeMax)
     }
 
-    private var isStopping = false
-
     /// Stops emitting and fades everything out over `fade` seconds, then cleans up and calls
-    /// `onComplete`. For `.flurry` (which otherwise runs forever); works for any style.
-    public func stopGracefully(fade: TimeInterval = 1.2) {
+    /// `onComplete`. Safe to call at any point, including after the effect already finished.
+    public func stopGracefully(fade: TimeInterval = 0.8) {
         dispatchPrecondition(condition: .onQueue(.main))
         guard !isStopping else { return }
         isStopping = true
         completionTimer?.cancel()
         completionTimer = nil
+        popStartTimer?.cancel()
+        popStartTimer = nil
         guard !windows.isEmpty else { duration = 0; scheduleCompletion(after: 0); return }
         stopEmission()
         for window in windows {
@@ -348,6 +358,8 @@ public final class ConfettiController {
         duration = fade
         scheduleCompletion(after: fade)
     }
+
+    private var isStopping = false
 
     /// The 1.2.0 cannons: plain CAEmitterLayer physics (constant gravity, no drag).
     private func addLegacyCannons() {

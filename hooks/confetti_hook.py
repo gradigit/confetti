@@ -151,6 +151,30 @@ def popup_text(mode, event):
     return f"Claude wants to use {name}", " ".join(str(detail).split())[:300]
 
 
+def ending_question(text):
+    """The question Claude ends its reply with ("Want me to release it?"), or None.
+
+    Looks only at the final paragraph (skipping code blocks), so a question mid-reply that Claude
+    then answered itself doesn't count."""
+    if not text:
+        return None
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if not paragraphs:
+        return None
+    last = paragraphs[-1]
+    plain = re.sub(r"[*_`#>]+", "", last)
+    plain = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", plain)          # links → their text
+    plain = " ".join(plain.replace("\n- ", " ").split())
+    # Sentence ends: . ! ? followed by space and a capital (so "1.3.2" and "e.g. this" don't split)
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", plain)
+    questions = [x.strip(" -:") for x in sentences if x.rstrip().endswith("?")]
+    if not questions or len(questions[-1]) <= 3:
+        return None
+    q = questions[-1]
+    return q if len(q) <= 280 else q[:279].rsplit(" ", 1)[0] + "…"
+
+
 def main():
     args = sys.argv[1:]
     popup = "--popup" in args
@@ -173,26 +197,41 @@ def main():
         secs = turn_seconds(rows)
         if secs is None or secs < MIN_TURN_SECONDS:
             return
+        question = ending_question(event.get("last_assistant_message")) if popup else None
+        if question:
+            # Claude finished by asking something: snow + the question, until you reply
+            start_waiting(confetti, "question", None, event, transcript, popup=True, text=question)
+            return
         if job_pid(BURST_LABEL):
             return                      # a burst is still on screen
         start_job(BURST_LABEL, [confetti] + (["-p", preset] if preset else []))
 
     elif mode in ("permission", "question"):
-        clean_finished_snow()
-        session = re.sub(r"[^A-Za-z0-9_-]", "", event.get("session_id") or "") or "unknown"
-        label = SNOW_PREFIX + session
-        if job_pid(label):
-            return                      # already waiting on this session (question + permission)
-        cmd = [confetti, "-p", preset or "flurry", "--stop-on-modify", transcript]
-        if popup:
-            title, message = popup_text(mode, event)
-            cmd += ["--popup", "--title", title]
-            if message:
-                cmd += ["--message", message]
-            app = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
-            if app:
-                cmd += ["--app", app]
-        start_job(label, cmd)
+        start_waiting(confetti, mode, preset, event, transcript, popup)
+
+
+def start_waiting(confetti, mode, preset, event, transcript, popup, text=None):
+    """Snow (and the popup) while Claude waits on you, one per session."""
+    clean_finished_snow()
+    session = re.sub(r"[^A-Za-z0-9_-]", "", event.get("session_id") or "") or "unknown"
+    label = SNOW_PREFIX + session
+    if job_pid(label):
+        return                          # already waiting on this session (question + permission)
+    # Questions end when you reply (a new user entry). Permission prompts end on any transcript
+    # change: approving starts the tool, whose output can take a while to become a user entry.
+    watch = "--stop-on-reply" if mode == "question" else "--stop-on-modify"
+    cmd = [confetti, "-p", preset or "flurry", watch, transcript]
+    if popup:
+        title, message = popup_text(mode, event)
+        if text:
+            message = text
+        cmd += ["--popup", "--title", title]
+        if message:
+            cmd += ["--message", message]
+        app = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
+        if app:
+            cmd += ["--app", app]
+    start_job(label, cmd)
 
 
 if __name__ == "__main__":
