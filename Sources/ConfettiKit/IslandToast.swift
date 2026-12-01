@@ -147,9 +147,11 @@ final class IslandView: NSView {
         material.wantsLayer = true
         addSubview(material)
         let fill: NSView
-        if #available(macOS 26.0, *) {
-            let glass = NSGlassEffectView(frame: geometry.end)
-            glass.cornerRadius = 0                   // the mask gives the shape
+        // Liquid Glass, looked up at run time: release builds use an SDK that may predate it
+        if #available(macOS 26.0, *), let glassClass = NSClassFromString("NSGlassEffectView") as? NSObject.Type,
+           let glass = glassClass.init() as? NSView {
+            glass.frame = geometry.end
+            glass.setValue(0, forKey: "cornerRadius")    // the mask gives the shape
             fill = glass
         } else {
             let v = NSVisualEffectView(frame: geometry.end)
