@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let options = Options.parse()
     let stats = Stats()
     var controller: ConfettiController?
-    var popupCard: PopupCard?
+    var popupCard: IslandToast?
     var overlays: [MetalOverlay] = []
     var layerOverlays: [LayerOverlay] = []
     var bakedOverlays: [BakedOverlay] = []
@@ -170,16 +170,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pop = config.emissionStyle == .pop
         let c = ConfettiController(config: config, emissionDuration: pop ? (Double(ProcessInfo.processInfo.environment["POP_EMIT"] ?? "0.08") ?? 0.08) : 0.15, intensity: 1.0, windowLevel: .statusBar)
         if pop { c.popStyle = PopStyle(rawValue: options.popStyle) ?? .party }
-        if pop || config.emissionStyle == .flurry, let f = options.popAt, let main = NSScreen.screens.first {
+        if pop || config.emissionStyle == .flurry, let f = options.popAt, let main = screens.first {
             c.popOrigin = CGPoint(x: main.frame.minX + main.frame.width * f.x, y: main.frame.minY + main.frame.height * f.y)
         }
         c.fire(on: screens)
-        if options.popup, let main = NSScreen.screens.first {
+        if options.popup, let main = screens.first {
             let f = options.popAt ?? CGPoint(x: 0.5, y: 0.5)
             let at = CGPoint(x: main.frame.minX + main.frame.width * f.x, y: main.frame.minY + main.frame.height * f.y)
-            let card = PopupCard(title: "Claude has a question",
-                                 message: "Which snow look do you prefer for the waiting state: the crystal flurry or the softer dots?",
-                                 near: at)
+            let waiting = config.emissionStyle == .flurry
+            let card = IslandToast(kind: waiting ? .waiting : .done,
+                                   title: waiting ? "Claude has a question" : "Claude finished",
+                                   subtitle: waiting ? "confetti — Want me to release this as 1.5.0 the same way as 1.4.0?"
+                                                     : "confetti — Released 1.4.0 and installed it",
+                                   near: at)
             card.show()
             popupCard = card
         }

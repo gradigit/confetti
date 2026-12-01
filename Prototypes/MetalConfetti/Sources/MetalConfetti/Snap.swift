@@ -20,7 +20,11 @@ enum Snap {
                 let pid = ProcessInfo.processInfo.processIdentifier
                 let mine = content.windows.filter { $0.owningApplication?.processID == pid }
                 guard !mine.isEmpty,
-                      let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
+                      // the display holding most of this app's windows
+                      let display = content.displays.max(by: { a, b in
+                          mine.reduce(0) { $0 + a.frame.intersection($1.frame).width * a.frame.intersection($1.frame).height }
+                            < mine.reduce(0) { $0 + b.frame.intersection($1.frame).width * b.frame.intersection($1.frame).height }
+                      }) else {
                     fputs("snap: windows \(mine.count) displays \(content.displays.count)\n", stderr); return }
                 let filter = SCContentFilter(display: display, including: mine)
                 let cfg = SCStreamConfiguration()

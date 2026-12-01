@@ -63,18 +63,32 @@ final class FlurryTests: XCTestCase {
         wait(for: [done], timeout: 1)
     }
 
-    func testPopupCardStaysOnScreenNearACorner() throws {
+    func testToastSitsAtTheTopCenterOfItsScreen() throws {
+        for screen in NSScreen.screens {
+            let g = IslandGeometry(screen: screen, hasSubtitle: true)
+            XCTAssertEqual(g.windowFrame.midX, screen.frame.midX, accuracy: 0.5)
+            XCTAssertLessThanOrEqual(g.windowFrame.maxY, screen.frame.maxY + 0.5)
+            XCTAssertGreaterThan(g.windowFrame.minY, screen.frame.maxY - 200)
+            let box = CGRect(origin: .zero, size: g.windowFrame.size)
+            XCTAssertTrue(box.contains(g.end))
+            XCTAssertTrue(box.contains(g.start))
+            if g.notched {
+                XCTAssertEqual(g.end.maxY, g.windowFrame.height, accuracy: 0.5, "flush with the top, out of the notch")
+            }
+        }
+    }
+
+    func testToastShowsWithoutTakingFocusAndDismisses() throws {
         guard let screen = NSScreen.screens.first else { throw XCTSkip("no display") }
-        let corner = CGPoint(x: screen.frame.maxX - 3, y: screen.frame.minY + 3)
-        let card = PopupCard(title: "Claude has a question",
-                             message: String(repeating: "A long question that wraps. ", count: 12), near: corner)
-        card.show()
+        let toast = IslandToast(kind: .waiting, title: "Claude has a question",
+                                subtitle: String(repeating: "A long question that wraps. ", count: 8),
+                                near: CGPoint(x: screen.frame.midX, y: screen.frame.midY))
+        toast.show()
         let panel = try XCTUnwrap(NSApplication.shared.windows.last { $0 is NSPanel && $0.isVisible })
-        XCTAssertTrue(screen.frame.contains(panel.frame))
         XCTAssertFalse(panel.canBecomeKey, "must never steal keyboard focus")
-        XCTAssertLessThan(panel.frame.height, 140, "message is capped at three lines")
+        XCTAssertTrue(screen.frame.contains(panel.frame))
         let gone = expectation(description: "dismissed")
-        card.dismiss { gone.fulfill() }
+        toast.dismiss { gone.fulfill() }
         wait(for: [gone], timeout: 2)
     }
 }

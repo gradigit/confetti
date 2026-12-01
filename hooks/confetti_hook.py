@@ -7,8 +7,11 @@
                                                     the moment Claude asks you something
 
 Presets default to the cannons (`stop`) and `flurry` (`permission`, `question`: snow around the
-cursor until you answer). `--popup` (experimental) adds a small card beside the cursor showing the
-question or the command waiting for permission; clicking it brings your terminal back. Install:
+cursor). `--toast` (experimental; `--popup` also works) adds a toast at the top of the screen that
+grows out of the notch: "Claude finished" with the first line of the reply, or the question / the
+command waiting for permission. Clicking it jumps to that exact session (the cmux workspace and
+pane when running in cmux, otherwise the terminal app). When a reply ends with a question, Stop
+shows the waiting toast + snow instead of the pop. Install:
 
     mkdir -p ~/.claude/hooks
     curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
@@ -32,6 +35,7 @@ Effects are started as launchd jobs: hook child processes can be killed when the
 import json
 import os
 import plistlib
+import shlex
 import re
 import shutil
 import subprocess
@@ -139,8 +143,60 @@ TERMINALS = {   # TERM_PROGRAM → bundle id, when the terminal doesn't set __CF
 }
 
 
+def plain(text):
+    """Markdown → one line of plain text."""
+    text = re.sub(r"```.*?```", " ", text or "", flags=re.S)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"[*_`#>|]+", "", text)
+    return " ".join(text.split())
+
+
+def summary(text, limit=90):
+    """First sentence of Claude's reply, for the done toast."""
+    t = plain(text)
+    first = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", t, maxsplit=1)[0] if t else ""
+    return first if len(first) <= limit else first[:limit - 1].rsplit(" ", 1)[0] + "…"
+
+
+def project(event):
+    cwd = event.get("cwd") or ""
+    return os.path.basename(cwd.rstrip("/")) or None
+
+
+def click_command():
+    """Shell command that brings back this exact session: the cmux workspace + pane when running in
+    cmux, otherwise the terminal app."""
+    cmux = os.environ.get("CMUX_BUNDLED_CLI_PATH") or os.environ.get("CMUX_CLAUDE_HOOK_CMUX_BIN")
+    ws = os.environ.get("CMUX_WORKSPACE_ID")
+    panel = os.environ.get("CMUX_PANEL_ID") or os.environ.get("CMUX_SURFACE_ID")
+    bundle = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
+    parts = []
+    if cmux and ws:
+        q = shlex.quote
+        parts.append(f"{q(cmux)} select-workspace --workspace {q(ws)} >/dev/null 2>&1")
+        if panel:
+            parts.append(f"{q(cmux)} focus-panel --panel {q(panel)} --workspace {q(ws)} >/dev/null 2>&1")
+        bundle = bundle or os.environ.get("CMUX_BUNDLE_ID")
+    if bundle:
+        parts.append(f"open -b {shlex.quote(bundle)}")
+    return "; ".join(parts) or None
+
+
+def toast_args(kind, title, message, event):
+    """CLI flags for the toast: --toast --kind … --title … --message "<project> — …" --on-click …"""
+    proj = project(event)
+    msg = " — ".join(x for x in (proj, message) if x)
+    args = ["--toast", "--kind", kind, "--title", title]
+    if msg:
+        args += ["--message", msg]
+    click = click_command()
+    if click:
+        args += ["--on-click", click]
+    return args
+
+
 def popup_text(mode, event):
-    """(title, message) for the card."""
+    """(title, message) for the toast."""
     tool_input = event.get("tool_input") or {}
     if mode == "question":
         questions = tool_input.get("questions") or []
@@ -177,8 +233,8 @@ def ending_question(text):
 
 def main():
     args = sys.argv[1:]
-    popup = "--popup" in args
-    args = [a for a in args if a != "--popup"]
+    popup = "--popup" in args or "--toast" in args
+    args = [a for a in args if a not in ("--popup", "--toast")]
     mode = args[0] if args else ""
     preset = args[1] if len(args) > 1 else None
     try:
@@ -204,7 +260,10 @@ def main():
             return
         if job_pid(BURST_LABEL):
             return                      # a burst is still on screen
-        start_job(BURST_LABEL, [confetti] + (["-p", preset] if preset else []))
+        cmd = [confetti] + (["-p", preset] if preset else [])
+        if popup:
+            cmd += toast_args("done", "Claude finished", summary(event.get("last_assistant_message")), event)
+        start_job(BURST_LABEL, cmd)
 
     elif mode in ("permission", "question"):
         start_waiting(confetti, mode, preset, event, transcript, popup)
@@ -223,14 +282,7 @@ def start_waiting(confetti, mode, preset, event, transcript, popup, text=None):
     cmd = [confetti, "-p", preset or "flurry", watch, transcript]
     if popup:
         title, message = popup_text(mode, event)
-        if text:
-            message = text
-        cmd += ["--popup", "--title", title]
-        if message:
-            cmd += ["--message", message]
-        app = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
-        if app:
-            cmd += ["--app", app]
+        cmd += toast_args("waiting", title, text or message, event)
     start_job(label, cmd)
 
 

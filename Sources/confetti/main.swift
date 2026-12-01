@@ -14,10 +14,12 @@ struct CLIConfig {
     var stopOnModify: String?
     var stopOnReply = false   // --stop-on-reply: like --stop-on-modify, but only a new user entry counts
     var popStyle: String?   // party, glint, streak, or rotate (default)
-    var popup = false       // experimental: frosted card beside the cursor
+    var popup = false       // experimental: toast at the top of the screen
     var popupTitle: String?
     var popupMessage: String?
-    var activateApp: String?   // bundle id to bring forward when the card is clicked
+    var popupKind: String?     // done | waiting (default: waiting for flurry, done otherwise)
+    var onClick: String?       // shell command run when the toast is clicked
+    var activateApp: String?   // bundle id to bring forward when the toast is clicked
 
     // Physics overrides (nil = use base config value)
     var birthRate: Float?
@@ -138,9 +140,9 @@ struct CLIConfig {
                 }
                 config.popStyle = args[i + 1].lowercased()
                 i += 1
-            case "--popup":
+            case "--toast", "--popup":
                 config.popup = true
-            case "--title", "--message", "--app":
+            case "--title", "--message", "--app", "--on-click", "--kind":
                 guard i + 1 < args.count else {
                     fputs("Error: \(args[i]) requires a value\n", stderr)
                     exit(1)
@@ -148,6 +150,8 @@ struct CLIConfig {
                 switch args[i] {
                 case "--title": config.popupTitle = args[i + 1]
                 case "--message": config.popupMessage = args[i + 1]
+                case "--on-click": config.onClick = args[i + 1]
+                case "--kind": config.popupKind = args[i + 1].lowercased()
                 default: config.activateApp = args[i + 1]
                 }
                 i += 1
@@ -222,9 +226,11 @@ struct CLIConfig {
           --stop-on-reply <path>     Stop when a Claude Code transcript gets a new user entry
           --pop-style <name>         With -p pop: party, glint, streak, or rotate (default: rotate,
                                      cycles through the three on each run)
-          --popup                    Experimental: a small card beside the cursor (with flurry
-                                     snow unless -p is given). --title, --message set its text;
-                                     --app <bundle id> is brought forward when it's clicked
+          --toast                    Experimental: a toast at the top of the screen (grows out of
+                                     the notch). --title, --message set its text; --kind done|waiting;
+                                     clicking runs --on-click <shell command> or brings --app
+                                     <bundle id> forward. Done toasts hide after ~6 s; waiting
+                                     ones stay until --stop-on-reply/--stop-on-modify fires (2 min cap)
           -v, --version              Show version
           -h, --help                 Show this help
 
@@ -437,17 +443,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         controller?.fire(on: screens)
 
         if cliConfig.popup {
-            let card = PopupCard(title: cliConfig.popupTitle ?? "Claude needs your input",
-                                 message: cliConfig.popupMessage, near: cursor, windowLevel: windowLevel)
-            card.onClick = { [weak self] in
-                if let id = self?.cliConfig.activateApp,
-                   let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
-                    app.activate(options: [])
-                }
+            let waiting = cliConfig.popupKind.map { $0 == "waiting" } ?? (config.emissionStyle == .flurry)
+            let toast = IslandToast(kind: waiting ? .waiting : .done,
+                                    title: cliConfig.popupTitle ?? (waiting ? "Claude needs your input" : "Claude finished"),
+                                    subtitle: cliConfig.popupMessage, near: cursor, windowLevel: windowLevel)
+            toast.onClick = { [weak self] in
+                self?.runClickAction()
                 self?.finish()
             }
-            card.show()
-            popup = card
+            toast.show()
+            popup = toast
+            if !waiting && cliConfig.duration == nil { scheduleDoneToastHide(after: Self.doneToastSeconds) }
         }
 
         // Non-blizzard --stop-on-modify: watch file and finish on change
@@ -458,7 +464,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Explicit --duration overrides the automatic exit (the popup waits up to 2 min).
         // Precise timer: asyncAfter on an idle app fires ~5% late.
-        let cap = cliConfig.duration ?? (cliConfig.popup ? Self.waitingCap : nil)
+        let cap = cliConfig.duration ?? (cliConfig.popup && toastWaits ? Self.waitingCap : nil)
         if let duration = cap {
             let timer = DispatchSource.makeTimerSource(queue: .main)
             timer.schedule(deadline: .now() + duration, leeway: .milliseconds(1))
@@ -471,7 +477,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// How long flurry / the popup wait for an answer before going away on their own
     static let waitingCap: TimeInterval = 120
 
-    var popup: PopupCard?
+    var popup: IslandToast?
+    static let doneToastSeconds: TimeInterval = 6
+    private var toastWaits: Bool {
+        cliConfig.popupKind.map { $0 == "waiting" } ?? (controller?.config.emissionStyle == .flurry)
+    }
+
+    /// Hides a "done" toast after `seconds`, waiting while the pointer is over it.
+    private func scheduleDoneToastHide(after seconds: TimeInterval) {
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now() + seconds, leeway: .milliseconds(5))
+        t.setEventHandler { [weak self] in
+            guard let self else { return }
+            if self.popup?.isHovered == true { self.scheduleDoneToastHide(after: 1); return }
+            self.finish()
+        }
+        t.resume()
+        hideTimer = t
+    }
+    private var hideTimer: DispatchSourceTimer?
+
+    /// Clicking the toast: run --on-click, or bring --app forward.
+    private func runClickAction() {
+        if let cmd = cliConfig.onClick {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/sh")
+            p.arguments = ["-c", cmd]
+            try? p.run()
+        } else if let id = cliConfig.activateApp,
+                  let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+            app.activate(options: [])
+        }
+    }
     private var finishing = false
 
     /// Ends the run: the popup and anything still on screen fade out, then the process exits.
