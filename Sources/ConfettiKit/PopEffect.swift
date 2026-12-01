@@ -62,7 +62,7 @@ enum PopEffects {
 
     /// Adds the effect layers for `look` at `tip` (layer coordinates) to `root`.
     static func add(_ look: PopLook, at tip: CGPoint, to root: CALayer, colors: [SIMD3<UInt8>], scale: CGFloat) {
-        let now = CACurrentMediaTime()
+        let now = root.convertTime(CACurrentMediaTime(), from: nil)   // root may run on its own clock
         func color(_ i: Int, alpha: CGFloat = 1) -> CGColor {
             let c = colors.isEmpty ? SIMD3<UInt8>(255, 255, 255) : colors[i % colors.count]
             return CGColor(srgbRed: CGFloat(c.x) / 255, green: CGFloat(c.y) / 255, blue: CGFloat(c.z) / 255, alpha: alpha)

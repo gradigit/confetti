@@ -71,7 +71,7 @@ enum FlurryEffect {
 
     /// A faint frosty puff where the shot leaves the cursor
     static func addPuff(at tip: CGPoint, to root: CALayer, scale: CGFloat) {
-        let now = CACurrentMediaTime()
+        let now = root.convertTime(CACurrentMediaTime(), from: nil)
         let d: CGFloat = 30
         let puff = CAGradientLayer()
         puff.type = .radial

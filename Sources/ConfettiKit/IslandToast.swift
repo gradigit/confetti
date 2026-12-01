@@ -294,7 +294,7 @@ private final class IslandView: NSView {
         cell.alphaRange = 0.2
         cell.alphaSpeed = -0.08
         e.emitterCells = [cell]
-        e.beginTime = CACurrentMediaTime() - 5           // already drifting
+        e.beginTime = content.convertTime(CACurrentMediaTime(), from: nil) - 5   // already drifting
         content.insertSublayer(e, at: 0)
     }
 
@@ -323,7 +323,7 @@ private final class IslandView: NSView {
         edge.cornerRadius = g.endRadius
         CATransaction.commit()
 
-        let now = CACurrentMediaTime()
+        let now = pill.convertTime(CACurrentMediaTime(), from: nil)
         for (layer, from, to, fromR, toR) in [(pill, g.start, g.end, g.startRadius, g.endRadius),
                                              (edge, CGRect(origin: .zero, size: g.start.size), CGRect(origin: .zero, size: g.end.size), g.startRadius, g.endRadius)] {
             layer.add(spring("bounds.size", from: NSValue(size: from.size), to: NSValue(size: to.size), begin: now), forKey: "size")
@@ -430,7 +430,7 @@ private final class IslandView: NSView {
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 1
             fade.toValue = 0
-            fade.beginTime = CACurrentMediaTime() + d * 0.8
+            fade.beginTime = pill.convertTime(CACurrentMediaTime(), from: nil) + d * 0.8
             fade.duration = d * 0.3
             fade.fillMode = .forwards
             fade.isRemovedOnCompletion = false

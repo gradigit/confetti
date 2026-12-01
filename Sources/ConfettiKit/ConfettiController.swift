@@ -204,7 +204,7 @@ public final class ConfettiController {
             for (x, aim) in cannons {
                 let emitter = EmitterBurst.makeCannon(at: CGPoint(x: x, y: -10), aimDegrees: aim, in: bounds,
                                                       params: params, images: images, screenScale: scale)
-                emitter.beginTime = CACurrentMediaTime()
+                emitter.beginTime = root.convertTime(CACurrentMediaTime(), from: nil)
                 root.addSublayer(emitter)
                 emitters.append(emitter)
             }
@@ -278,7 +278,7 @@ public final class ConfettiController {
         CATransaction.setDisableActions(true)
         let emitter = EmitterBurst.makeCannon(at: local, aimDegrees: look.aimDegrees, in: root.bounds,
                                               params: params, images: images, screenScale: scale)
-        emitter.beginTime = CACurrentMediaTime()
+        emitter.beginTime = root.convertTime(CACurrentMediaTime(), from: nil)
         root.addSublayer(emitter)
         emitters.append(emitter)
         PopEffects.add(look, at: local, to: root, colors: params.colors, scale: scale)
@@ -317,7 +317,7 @@ public final class ConfettiController {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             let emitter = FlurryEffect.makeCannon(at: local, in: root.bounds, scale: scale)
-            emitter.beginTime = CACurrentMediaTime()
+            emitter.beginTime = root.convertTime(CACurrentMediaTime(), from: nil)
             root.addSublayer(emitter)
             self.emitters.append(emitter)
             FlurryEffect.addPuff(at: local, to: root, scale: scale)
@@ -367,7 +367,7 @@ public final class ConfettiController {
             for (origin, angle) in cannons {
                 let emitter = ConfettiEmitter.createEmitter(at: origin, angle: angle, in: bounds,
                                                             config: config, intensity: intensity)
-                emitter.beginTime = CACurrentMediaTime()
+                emitter.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil)
                 layer.addSublayer(emitter)
                 emitters.append(emitter)
             }
@@ -393,7 +393,7 @@ public final class ConfettiController {
             emitter.emitterShape = .line
             emitter.emitterSize = CGSize(width: bounds.width, height: 1)
             emitter.emitterMode = .outline
-            emitter.beginTime = CACurrentMediaTime()
+            emitter.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil)
             layer.addSublayer(emitter)
             emitters.append(emitter)
         }
