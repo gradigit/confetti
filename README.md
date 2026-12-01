@@ -6,9 +6,7 @@ Little celebrations for your Mac and Claude Code. A pop of confetti from your cu
 ![macOS 12+](https://img.shields.io/badge/macOS-12%2B-blue)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-<p align="center">
-  <img src="docs/media/hero.webp" alt="Confetti bursting from the mouse cursor in three styles: party, glint and streak" width="100%">
-</p>
+https://github.com/user-attachments/assets/596a159f-1365-4c9f-b8f9-b17b85efd130
 
 ```bash
 brew install gradigit/tap/confetti
@@ -26,11 +24,41 @@ Follow the "Agent install steps" section of its README exactly: install with Hom
 Back up settings.json first, and add to the existing hooks; never replace them.
 ```
 
+## What's new in 1.5
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/question.jpg" alt="Snow from the cursor and the question panel under the notch"></td>
+<td width="50%"><img src="docs/media/toast.jpg" alt="The menu bar grown into a glass panel: Claude finished"></td>
+</tr>
+<tr>
+<td><b>A little snow when Claude needs you.</b> When Claude asks you something or waits for a permission, a small shot of snow comes from your cursor, and the question shows up top.</td>
+<td><b>The menu bar opens up</b> (experimental, <code>--toast</code>). It grows down out of the notch in the system's glass, so it takes on your wallpaper's colours, and says what happened.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/media/jump.jpg" alt="The Claude Code session's terminal brought back to the front after clicking the panel"></td>
+<td width="50%"><img src="docs/media/pop.jpg" alt="The party pop at the cursor, slowed down"></td>
+</tr>
+<tr>
+<td><b>Click it to go back.</b> Clicking the panel takes you to that session: the exact tab and split in Ghostty, in about 0.2 s. Other terminals come to the front.</td>
+<td><b>Pops, from 1.4.</b> When Claude finishes, a little burst from your cursor, in one of three styles: party, glint or streak.</td>
+</tr>
+</table>
+
+- `confetti -p flurry`: the snow cannon on its own.
+- Claude Code hooks: a `question` mode for the `AskUserQuestion` tool. A reply that ends with a question gets the snow and the question instead of a pop. Each session waits on its own.
+- `--toast`, `--kind`, `--title`, `--message`, `--on-click`, `--focus-tty` and `--stop-on-reply` for your own scripts.
+- Faster and steadier: no more App Nap delay when a hook starts confetti, and no launchd throttling of the click.
+
+Everything is in the [changelog](CHANGELOG.md).
+
 ## What you get
 
 ### A pop from your cursor
 
-![A party pop at the cursor tip: a flash, pop lines and confetti](docs/media/pop.jpg)
+<p align="center">
+  <img src="docs/media/hero.webp" alt="Confetti bursting from the mouse cursor in three styles: party, glint and streak" width="100%">
+</p>
 
 `confetti -p pop` fires a small burst from the tip of your mouse cursor, on that screen only. It's hard to miss, and much less in the way than full-screen confetti. Each pop aims in a new upward direction, and it rotates through three effects at the tip:
 
@@ -42,15 +70,11 @@ Pick one with `--pop-style party|glint|streak`; the default `rotate` takes turns
 
 ### Snow when Claude needs you
 
-![The snow cannon at the cursor and the "Claude has a question" toast](docs/media/question.jpg)
-
 `confetti -p flurry` is the snow counterpart: one soft shot of snow from the cursor that drifts, sways and melts away in a few seconds. The Claude Code hook uses it when Claude asks you something or waits for a permission.
 
-### A toast from the notch (experimental)
+### The menu bar opens up (experimental)
 
-![The "Claude finished" toast growing out of the notch](docs/media/toast.jpg)
-
-With `--toast`, a small black island grows out of the notch (or drops in under the menu bar on other displays) with what happened: "Claude finished" and the first line of its reply, or the question it's asking you. Click it to jump straight back to that session: the exact tab and split in Ghostty; other terminals come to the front. It never takes keyboard focus. "Done" toasts leave after a few seconds (they stay while you hover); question toasts stay until you answer.
+With `--toast`, the menu bar grows down into a small glass panel, out of the notch on a MacBook, with what happened. It's the system's own material (Liquid Glass on macOS 26 and later), so it takes on your wallpaper's colours like the menu bar does: "Claude finished" and the first line of its reply, or the question it's asking you. Click it to jump straight back to that session: the exact tab and split in Ghostty; other terminals come to the front. It never takes keyboard focus. "Done" toasts leave after a few seconds (they stay while you hover); question toasts stay until you answer.
 
 ### Or go all out
 
