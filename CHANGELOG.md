@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.5.0] - 2026-12-01
+
+### Added
+- `flurry` preset: the snow counterpart of `pop`. One soft shot of ~22 flakes from the mouse
+  cursor that drifts, sways and fades in about 4 s, on the cursor's screen only.
+  `ConfettiController.stopGracefully()` fades out anything still on screen.
+- Notch toast (experimental), `--toast` (`--popup` also works): a black island that grows out of
+  the notch, or drops in under the menu bar on other displays. Two kinds via `--kind`:
+  - `done` leaves after ~6 s, and stays while the pointer is over it.
+  - `waiting` stays until `--stop-on-reply` / `--stop-on-modify` fires (2 minutes at most).
+  - `--title` and `--message` set the text, and `--on-click <command>` runs when it's clicked.
+  - It never takes keyboard focus. `IslandToast` in ConfettiKit.
+- `--stop-on-reply`: with `--stop-on-modify` on a Claude Code transcript, stop only when a new
+  user message arrives, not on the bookkeeping lines Claude Code appends after a turn.
+- Hook: `question` mode for a `PreToolUse` hook with matcher `AskUserQuestion`. Changes to
+  `permission` and `stop`:
+  - `permission` and `question` default to `flurry`.
+  - `--toast` adds the toast with the question, or the command waiting for approval.
+  - With `--toast`, a Stop whose reply ends with a question shows the snow and the question toast
+    instead of the pop.
+  - Clicking a toast brings the session back: the exact Ghostty tab and split (found by the
+    session's tty, through Ghostty's AppleScript). Other terminals are brought to the front.
+
+### Changed
+- Effects time their animations on their own layer's clock (`convertTime`), so they also work
+  inside layer trees that run at another speed.
+- The CLI turns off App Nap while it runs. Launched from a hook by launchd it counts as a
+  background app, and napping delayed its exit by ~10 s.
+- The hook's launchd jobs set `AbandonProcessGroup`, so a toast's click command isn't killed when
+  confetti exits right after the click.
+- README rewritten around the launch, with agent install steps; reference material moved to
+  `docs/`.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added
@@ -10,13 +43,6 @@
   cycles through them across runs (last one kept in `~/Library/Caches/confetti/last-pop-style`).
   Effects are a handful of Core Animation layers animated once, under a second.
 - `ConfettiController.popOrigin` and `popStyle`; `EmissionStyle.pop`; `PopStyle`.
-
-### Notes
-- An emitter cell asked for less than one particle in a short burst emits nothing, so `pop` uses
-  one flip-speed group (24 cells, ~2 pieces each) and waits 0.12 s for its new window to reach
-  the screen before firing.
-
-### Added
 - `hooks/confetti_hook.py`: one script for the Claude Code `Stop` and `PermissionRequest` hooks,
   replacing the inline Stop command and `blizzard-hook.sh` in the README.
   - Skips headless/SDK sessions (transcript `entrypoint` is `sdk-cli`, not `cli`), subagents
@@ -25,6 +51,11 @@
     ends the first session's snow (both used the same job label before).
   - Plists written with `plistlib`, so transcript paths containing `&` or `<` no longer break the job.
   - No own sounds: hooks have no controlling terminal, so the old `printf '\a'` never rang.
+
+### Notes
+- An emitter cell asked for less than one particle in a short burst emits nothing, so `pop` uses
+  one flip-speed group (24 cells, ~2 pieces each) and waits 0.12 s for its new window to reach
+  the screen before firing.
 
 ## [1.3.2] - 2026-11-28
 

@@ -198,7 +198,7 @@ struct CLIConfig {
                 printHelp()
                 exit(0)
             case "-v", "--version":
-                print("confetti 1.4.0")
+                print("confetti 1.5.0")
                 exit(0)
             default:
                 fputs("Unknown option: \(args[i])\n", stderr)

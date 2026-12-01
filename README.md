@@ -1,125 +1,183 @@
-# Confetti 🎉
+# confetti
 
-Confetti cannon for macOS. Fires from the corners of every connected display at once, drops snow from the top edge, or buries your screen in an interactive blizzard where snow piles up and you sweep it away with your mouse. Run multiple AI sessions and the blizzard escalates, adding a new color of snow for each one.
+Little celebrations for your Mac and Claude Code. A pop of confetti from your cursor when Claude finishes, a little snow when it needs you, and the full cannons on every display when you want to go all out.
 
-Inspired by [Raycast's confetti](https://raycast.com), which only fires on one display, needs Raycast installed, and is closed source. This is standalone, multi-monitor, and MIT licensed.
+[![Release](https://img.shields.io/github/v/release/gradigit/confetti)](https://github.com/gradigit/confetti/releases/latest)
+![macOS 12+](https://img.shields.io/badge/macOS-12%2B-blue)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-![macOS](https://img.shields.io/badge/macOS-12.0%2B-blue)
-![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange)
-![License](https://img.shields.io/badge/License-MIT-green)
+<p align="center">
+  <img src="docs/media/hero.webp" alt="Confetti bursting from the mouse cursor in three styles: party, glint and streak" width="100%">
+</p>
 
-https://github.com/user-attachments/assets/ab8bb451-376f-4753-b5f8-29f6e2e51c18
+```bash
+brew install gradigit/tap/confetti
 
-**New in 1.4.0** -- `confetti -p pop`: a little burst fired from your mouse cursor, on that screen only. Less distracting than the full cannons, still hard to miss. Rotates through three firing effects.
+confetti -p pop     # a little pop from your cursor
+confetti            # the full cannons, on every display
+```
 
-**New in 1.3.x** -- confetti that moves like paper: air drag, sway, and a flip with a darker back as each piece turns over. It runs entirely in the system's Core Animation emitter, so the app does no work while it plays.
+Then [hook it up to Claude Code](#claude-code-hooks), or paste this into Claude Code and let it do the setup:
 
-**1.2.0** added the blizzard preset. Snow piles up, you sweep it away. Runs as a singleton when triggered by Claude Code hooks, so multiple sessions layer different colors of snow instead of fighting over the screen.
+```text
+Install confetti from https://github.com/gradigit/confetti and set up its Claude Code hooks.
+Follow the "Agent install steps" section of its README exactly: install with Homebrew, check
+`confetti --version`, then ask me which effects I want before changing ~/.claude/settings.json.
+Back up settings.json first, and add to the existing hooks; never replace them.
+```
 
-https://github.com/user-attachments/assets/1d1fd0de-23fb-4131-ac8a-2002fd468e43
+## What you get
 
+### A pop from your cursor
 
-## Features
+![A party pop at the cursor tip: a flash, pop lines and confetti](docs/media/pop.jpg)
 
-- Multi-monitor: fires on every connected display at once
-- Blizzard mode: snow piles up at the bottom, you can sweep it away with your cursor
-- Real confetti physics: air drag, sway and 3D tumbling, all inside Core Animation's emitter, so the app does no work per frame (blizzard uses SpriteKit for physics)
-- Colors, shapes, and physics are all configurable
-- Works as a Swift package or standalone CLI
-- Zero dependencies
+`confetti -p pop` fires a small burst from the tip of your mouse cursor, on that screen only. It's hard to miss, and much less in the way than full-screen confetti. Each pop aims in a new upward direction, and it rotates through three effects at the tip:
 
-## Quick start with an AI agent
+- **party**: a flash, cartoon pop lines and a wisp of smoke
+- **glint**: a soft bloom, a hairline ring and twinkling glitter
+- **streak**: a bright core with speed lines blasting out
 
-If you use Claude Code, Gemini CLI, Copilot, or any AI coding agent — just paste the repo link and ask it to set up confetti for you. It'll install the binary and walk you through choosing presets for task completion, permission requests, and other triggers.
+Pick one with `--pop-style party|glint|streak`; the default `rotate` takes turns.
 
-> **[AI agent instructions](#ai-agent-instructions)** — the agent reads this section and runs a setup wizard.
+### Snow when Claude needs you
 
-## Installation
+![The snow cannon at the cursor and the "Claude has a question" toast](docs/media/question.jpg)
 
-### Homebrew
+`confetti -p flurry` is the snow counterpart: one soft shot of snow from the cursor that drifts, sways and melts away in a few seconds. The Claude Code hook uses it when Claude asks you something or waits for a permission.
+
+### A toast from the notch (experimental)
+
+![The "Claude finished" toast growing out of the notch](docs/media/toast.jpg)
+
+With `--toast`, a small black island grows out of the notch (or drops in under the menu bar on other displays) with what happened: "Claude finished" and the first line of its reply, or the question it's asking you. Click it to jump straight back to that session: the exact tab and split in Ghostty; other terminals come to the front. It never takes keyboard focus. "Done" toasts leave after a few seconds (they stay while you hover); question toasts stay until you answer.
+
+### Or go all out
+
+![Confetti cannons firing on three displays at once](docs/media/displays.jpg)
+
+`confetti` fires cannons from the bottom corners of every connected display at once. The pieces move like paper: air drag, sway, and a flip that shows a darker back as each one turns over. Presets: `subtle`, `intense`, `fireworks`, and `snow` from the top edge. There's also [`blizzard`](docs/blizzard.md), where snow piles up and you sweep it away with your mouse.
+
+All of it runs in Core Animation's render server: the app sets things up and then does no work per frame. [How it works](docs/architecture.md).
+
+## Install
 
 ```bash
 brew install gradigit/tap/confetti
 ```
 
-### Download
+<details>
+<summary>Download the binary or build from source</summary>
 
-Grab the universal binary from [GitHub Releases](https://github.com/gradigit/confetti/releases/latest):
+Universal binary (Apple silicon + Intel) from [Releases](https://github.com/gradigit/confetti/releases/latest):
 
 ```bash
-curl -sL https://github.com/gradigit/confetti/releases/latest/download/confetti-1.4.0.tar.gz | tar xz
+curl -fsSL https://github.com/gradigit/confetti/releases/download/v1.5.0/confetti-1.5.0.tar.gz | tar xz
 mkdir -p ~/.local/bin
-mv confetti ~/.local/bin/
+install -S -m 755 confetti ~/.local/bin/confetti
 ```
 
-Make sure `~/.local/bin` is in your `PATH`.
-
-### Build from source
+From source (needs Xcode or the Command Line Tools):
 
 ```bash
 git clone https://github.com/gradigit/confetti.git
 cd confetti
 swift build -c release
-cp .build/release/confetti ~/.local/bin/
+install -S -m 755 .build/release/confetti ~/.local/bin/confetti
 ```
 
-### Swift package manager
+Use `install`, not `cp`: copying over an existing binary in place keeps macOS's cached code signature for that file, and the new binary gets killed at launch.
 
-Add to your `Package.swift`:
+Make sure `~/.local/bin` is on your `PATH`.
+</details>
 
-```swift
-dependencies: [
-    .package(url: "https://github.com/gradigit/confetti.git", from: "1.4.0")
-]
+## Claude Code hooks
+
+[`hooks/confetti_hook.py`](hooks/confetti_hook.py) drives all three hooks. Install it:
+
+```bash
+mkdir -p ~/.claude/hooks
+curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
+chmod +x ~/.claude/hooks/confetti_hook.py
 ```
+
+Then add to `~/.claude/settings.json` (merge with any hooks you already have):
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py stop pop --toast" }] }
+    ],
+    "PermissionRequest": [
+      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py permission --toast" }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "AskUserQuestion",
+        "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py question --toast" }] }
+    ]
+  }
+}
+```
+
+- **Stop**: a pop at your cursor when Claude finishes a turn that took at least 30 seconds. Quick replies, subagents and headless runs (`claude -p`, SDK scripts, background jobs) are skipped, and only one burst plays at a time across sessions. With `--toast`, a reply that ends with a question gets the snow and the question toast instead.
+- **PermissionRequest** and **PreToolUse** (`AskUserQuestion`): a little snow from your cursor, and with `--toast` the question or the command waiting for approval, which stays until you answer (2 minutes at most). Each session gets its own, so answering in one session doesn't end another's.
+- `--toast` is experimental: drop it for the effects alone.
+- The second argument picks the preset: `stop` alone fires the full cannons; `stop fireworks`, `permission snow` or `permission blizzard` ([shared across sessions](docs/blizzard.md#multi-session-escalation)) work too.
+- No sounds of its own: Claude Code's notification is the sound.
+- Effects start as launchd jobs, because Claude Code can kill a hook's child processes when the hook exits. Set `CONFETTI_BIN` if confetti isn't in `~/.local/bin`, on `PATH`, or in Homebrew's bin.
+
+How it tells sessions apart: interactive sessions write `"entrypoint": "cli"` into their transcript, headless ones `"sdk-cli"`. The hook reads the transcript's tail and the time of your last prompt (~0.1 s even on large transcripts).
 
 ## Usage
 
-### Command line
-
 ```bash
-# Fire confetti on all screens
-confetti
-
-# Use a preset
-confetti -p intense
-
-# Interactive blizzard — snow piles up, sweep it away with your mouse
-confetti -p blizzard
-
-# Custom physics
-confetti --velocity 2000 --gravity -500
-
-# Combine preset with overrides
-confetti -p subtle --spin 20
-
-# Fire confetti for 5 seconds
-confetti -d 5
-
-# Save your settings to a config file
-confetti -p intense --save-config
-
-# Show help
-confetti --help
+confetti                       # cannons on every display
+confetti -p pop                # a pop from the cursor (rotates party / glint / streak)
+confetti -p pop --pop-style glint
+confetti -p flurry             # a little snow from the cursor
+confetti -p intense            # presets: subtle, intense, fireworks, snow, blizzard
+confetti -p pop --toast --title "Build done" --message "All 62 tests passed"
+confetti --velocity 2000 --gravity -500   # custom physics
+confetti -p intense --save-config         # make it your default
+confetti --presets             # list presets with their values
 ```
+
+### Presets
+
+| Preset | What it does |
+|--------|-------------|
+| `default` | Confetti cannons from the bottom corners of every display |
+| `subtle` | Fewer pieces, slower, understated |
+| `intense` | More pieces, faster, bigger |
+| `fireworks` | Fast burst, heavy gravity |
+| `pop` | A small burst from the mouse cursor, on that screen only; `party`, `glint` or `streak` effects at the tip |
+| `flurry` | A small, soft shot of snow from the mouse cursor |
+| `snow` | Snow falling from the top edge |
+| `blizzard` | Snow that piles up; sweep it away with your mouse ([details](docs/blizzard.md)) |
 
 ### Options
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `-d, --duration` | Duration before exit (seconds) | auto |
-| `-i, --intensity` | Particle intensity (0.0-1.0) | 1.0 |
+| `-p, --preset` | Use a preset | default |
+| `-d, --duration` | Seconds before exit | when the last piece is gone |
+| `-i, --intensity` | Particle intensity (0.0–1.0) | 1.0 |
 | `-s, --screen` | Screen index (0 = primary) | all |
-| `-p, --preset` | Use a preset (see below) | default |
-| `--window-level` | Window level: `normal`, `floating`, `statusBar` | statusBar |
-| `--stop-on-modify` | Watch a file; stop when it changes | - |
-| `--pop-style` | With `-p pop`: `party`, `glint`, `streak`, or `rotate` | rotate |
-| `-v, --version` | Show version | - |
-| `-h, --help` | Show help | - |
+| `--pop-style` | With `pop`: `party`, `glint`, `streak` or `rotate` | rotate |
+| `--toast` | Also show the notch toast (experimental; `--popup` works too) | off |
+| `--kind` | Toast kind: `done` (leaves after ~6 s) or `waiting` (stays until stopped, 2 min max) | `waiting` with `flurry`, otherwise `done` |
+| `--title`, `--message` | Toast text | "Claude finished" or "Claude needs your input" / none |
+| `--on-click` | Shell command to run when the toast is clicked | – |
+| `--stop-on-modify <file>` | Stop when the file grows | – |
+| `--stop-on-reply` | With `--stop-on-modify` on a Claude transcript: stop only when you send a new message | – |
+| `--window-level` | `normal`, `floating` or `statusBar` | statusBar |
+| `--config <file>`, `--save-config` | Read or write `~/.config/confetti/config.json` | – |
+| `-v, --version`, `-h, --help` | | |
 
 ### Physics flags
 
-These keep their emitter-style units and are mapped onto the drag-based confetti physics (the defaults reproduce the tuned look).
+These keep emitter-style units and are mapped onto the drag-based physics (the defaults reproduce the tuned look). Blizzard ignores them.
 
 | Flag | Description | Default |
 |------|-------------|---------|
@@ -130,120 +188,9 @@ These keep their emitter-style units and are mapped onto the drag-based confetti
 | `--scale` | Particle size | 0.8 |
 | `--lifetime` | Particle lifetime (seconds) | 4.5 |
 
-### Presets
-
-| Preset | Description |
-|--------|-------------|
-| `default` | Confetti cannons from both corners |
-| `subtle` | Fewer particles, slower, understated |
-| `intense` | More particles, faster, bigger |
-| `snow` | Falling snow from the top edge |
-| `blizzard` | Snow that piles up, sweep it away with your mouse |
-| `fireworks` | Fast burst, heavy gravity |
-| `pop` | A little burst fired from the mouse cursor, on that screen only. Rotates through three effects: `party` (flash, pop lines, smoke, sparkles), `glint` (soft bloom, hairline ring, glitter) and `streak` (speed lines blasting out of the tip) |
-
-```bash
-# List presets with their values
-confetti --presets
-```
-
-### Blizzard preset (experimental)
-
-The other presets use Core Animation's `CAEmitterLayer` for fire-and-forget GPU particles (confetti adds drag, sway and tumbling through the emitter's behaviors). Blizzard uses SpriteKit instead, which gives it per-particle physics, collision detection, and a scene graph. Heavier, but that's what makes the interactive stuff possible:
-
-- Snow accumulates into a pile at the bottom of the screen using a height map
-- You can sweep the pile away by moving your mouse cursor through it
-- A repulsion field around the cursor pushes falling snowflakes aside
-- Wind drift via a noise field gives organic movement
-- The pile has a glow edge and gradient fill
-
-Blizzard ends automatically when any column of the pile reaches 25% screen height, or when you sweep away enough snow (8% of max pile area). Both trigger a 2-second melt animation where the pile shrinks and fades. You can also set a hard timeout with `--duration`.
-
-Physics flags (`--gravity`, `--velocity`, etc.) are ignored for blizzard — it uses its own tuned SpriteKit physics internally. A warning is printed if you pass them.
-
-```bash
-confetti -p blizzard        # Runs until pile fills or you sweep it away
-confetti -p blizzard -d 20  # Hard timeout at 20 seconds, then melts
-```
-
-#### Multi-session escalation
-
-Only one blizzard process runs at a time. If a second Claude Code session triggers a permission request while one is already snowing, it joins the existing blizzard instead of spawning another.
-
-Each session gets its own snow layer with a different color and shape:
-
-| Session | Color | Shape | Wind |
-|---------|-------|-------|------|
-| 1 | Ice blue | Circle | Vertical |
-| 2 | Lavender | Hexagon | Left drift |
-| 3 | Mint | Star | Right drift |
-| 4 | Rose | Diamond | Gusty |
-
-Colors cycle after 4. When you approve or deny a permission (the transcript file changes), that session's snow fades out. Last session gone = full melt, process exits.
-
-Coordination uses a PID file at `/tmp/confetti-blizzard.pid` and `DistributedNotificationCenter`. SIGTERM triggers a graceful melt, not an instant kill.
-
-```bash
-# First launch claims ownership, starts blizzard
-confetti -p blizzard --stop-on-modify /path/to/transcript.jsonl &
-
-# Second launch detects running blizzard, posts escalation, exits immediately
-confetti -p blizzard --stop-on-modify /path/to/other-transcript.jsonl
-```
-
-#### Window level
-
-By default blizzard renders above all windows. You can change this:
-
-```bash
-confetti -p blizzard --window-level normal    # Behind active windows
-confetti -p blizzard --window-level floating   # Above normal, below menus
-confetti -p blizzard --window-level statusBar  # Above everything (default)
-```
-
-#### Experimental status
-
-The core scenarios work (single session, multi-session escalation/de-escalation, SIGTERM, stale PID recovery, file watching). Still rough around the edges though.
-
-TODOs:
-- Multi-session demo video (the current promo video only shows single-session)
-- Pastel colors are subtle on dark backgrounds — may need brightness tuning
-- No automated visual tests (current tests check process lifecycle, not pixels)
-
-#### Swift API
-
-```swift
-let config = ConfettiConfig.preset(named: "blizzard")!
-let controller = ConfettiController(config: config)
-
-// Called once all screens finish their melt animation
-controller.onBlizzardComplete = {
-    controller.cleanup()
-}
-
-controller.fire()
-
-// Optionally stop early — triggers melt, then onBlizzardComplete
-controller.stopSnowing()
-
-// Multi-session: add/remove visual layers
-controller.escalateBlizzard(sessionID: "session-1")
-controller.deescalateBlizzard(sessionID: "session-1")
-```
-
 ### Config file
 
-Save your preferred settings to `~/.config/confetti/config.json`:
-
-```bash
-# Save current settings (including preset + overrides)
-confetti -p intense --spin 20 --save-config
-
-# Use a custom config file path
-confetti --config ~/my-confetti.json
-```
-
-The config file is JSON with all fields optional:
+`confetti --save-config` writes your preset and overrides to `~/.config/confetti/config.json`; every field is optional:
 
 ```json
 {
@@ -257,511 +204,94 @@ The config file is JSON with all fields optional:
 }
 ```
 
-Priority: defaults < config file < preset < CLI flags
-
-### Swift library
-
-```swift
-import ConfettiKit
-
-// Simple usage
-let controller = ConfettiController()
-controller.fire()
-
-// Custom configuration
-let config = ConfettiConfig(
-    birthRate: 40,
-    velocity: 1300,
-    colors: [.systemRed, .systemBlue, .systemGreen],
-    shapes: [.rectangle, .circle]
-)
-
-let controller = ConfettiController(
-    config: config,
-    emissionDuration: 0.2,
-    intensity: 0.8
-)
-controller.fire(on: [NSScreen.main!])
-
-// Cleanup when done
-controller.cleanup()
-
-// Interactive blizzard with programmatic stop
-let blizzardConfig = ConfettiConfig.preset(named: "blizzard")!
-let blizzardController = ConfettiController(config: blizzardConfig)
-blizzardController.onBlizzardComplete = {
-    blizzardController.cleanup()
-}
-blizzardController.fire()
-
-// Stop the blizzard early (triggers melt animation, then onBlizzardComplete)
-blizzardController.stopSnowing()
-```
-
-### Configuration options
-
-```swift
-ConfettiConfig(
-    birthRate: 40,        // Particles per second per cell
-    lifetime: 4.5,        // Particle lifetime in seconds
-    velocity: 1500,       // Initial velocity
-    velocityRange: 450,   // Velocity variation
-    emissionRange: .pi * 0.4,  // Spread angle (~72°)
-    gravity: -750,        // Y acceleration (negative = down)
-    spin: 12.0,           // Rotation speed
-    spinRange: 20.0,      // Rotation variation
-    scale: 0.8,           // Particle size
-    scaleRange: 0.2,      // Size variation
-    scaleSpeed: -0.1,     // Scale change over time (snow only)
-    alphaSpeed: -0.15,    // Fade out speed (snow only; confetti fades over its last 0.8 s)
-    colors: [...],        // Array of NSColor
-    shapes: [...],        // Array of ConfettiShape
-    emissionStyle: .cannons // .cannons (corners), .curtain (top edge), or .blizzard (interactive snow)
-)
-```
-
-## Use cases
-
-### AI coding agent hook
-
-Confetti every time Claude Code (or any AI agent) finishes a task. See [Claude Code integration](#claude-code-integration) below.
-
-### Shell function
-
-Wrap the binary so it always runs in the background. Add to `.zshrc`:
-
-```bash
-confetti() { (~/.local/bin/confetti "$@" &) 2>/dev/null }
-```
-
-Now `confetti`, `confetti -p snow`, etc. all return instantly.
-
-### Shell aliases
-
-Add to your `.zshrc` or `.bashrc`:
-
-```bash
-alias gpush='git push && confetti'
-alias cbuild='swift build && confetti'
-alias ctest='swift test && confetti'
-alias deploy='./deploy.sh && confetti -d 5'
-```
-
-### Long command notification
-
-Confetti when a long-running terminal command finishes. Add to `.zshrc`:
-
-```bash
-# Notify with confetti after commands that take longer than 30 seconds
-autoload -Uz add-zsh-hook
-
-__confetti_preexec() { __cmd_start=$EPOCHSECONDS }
-__confetti_precmd() {
-  if [[ -n $__cmd_start ]] && (( EPOCHSECONDS - __cmd_start >= 30 )); then
-    (~/.local/bin/confetti &) 2>/dev/null
-  fi
-  unset __cmd_start
-}
-
-add-zsh-hook preexec __confetti_preexec
-add-zsh-hook precmd __confetti_precmd
-```
-
-### Keyboard shortcut (Raycast/Alfred)
-
-Create a Raycast script or Alfred workflow:
-
-```bash
-#!/bin/bash
-~/.local/bin/confetti
-```
-
-### Swift library
-
-Use confetti in your own macOS app:
-
-```swift
-import ConfettiKit
-
-func taskCompleted() {
-    let controller = ConfettiController()
-    controller.fire()
-
-    DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
-        controller.cleanup()
-    }
-}
-```
-
-## Claude Code integration
-
-### Hooks
-
-[`hooks/confetti_hook.py`](hooks/confetti_hook.py) drives both hooks. Install it:
-
-```bash
-mkdir -p ~/.claude/hooks
-curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
-chmod +x ~/.claude/hooks/confetti_hook.py
-```
-
-Then add to `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "Stop": [
-      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py stop" }] }
-    ],
-    "PermissionRequest": [
-      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py permission" }] }
-    ]
-  }
-}
-```
-
-- **Stop**: confetti when Claude finishes a turn that took at least 30 seconds. Quick replies, subagents and headless runs (`claude -p`, SDK scripts, background classifiers) are skipped, and only one burst plays at a time across sessions.
-- **PermissionRequest**: snow while Claude waits for you. It stops as soon as you answer (the session's transcript changes) and ends on its own after ~12 s. Each session gets its own, so answering in one session doesn't end another's.
-- Pick other presets with a second argument: `confetti_hook.py stop pop` (a small burst at your cursor instead of full-screen cannons), `confetti_hook.py stop fireworks`, `confetti_hook.py permission blizzard`.
-- No sounds of its own; Claude Code's notification is the sound. (Hooks have no terminal, so `printf '\a'` from a hook never rings.)
-- Effects start as launchd jobs, because Claude Code can kill a hook's child processes when the hook exits. Set `CONFETTI_BIN` if confetti isn't in `~/.local/bin`, on `PATH`, or in Homebrew's bin.
-
-How it tells sessions apart: interactive sessions write `"entrypoint": "cli"` into their transcript and headless ones write `"sdk-cli"`. The hook reads the transcript's tail and the time of your last prompt (~0.1 s even on large transcripts).
-
-With the `blizzard` preset, multiple sessions add colored snow layers to one shared blizzard instead of each opening their own. See [multi-session escalation](#multi-session-escalation).
-
-### Skill
-
-Create a skill at `~/.claude/skills/confetti.md`:
-
-```markdown
----
-name: confetti
-description: Fire celebratory confetti animation
-triggers:
-  - celebrate
-  - confetti
-  - party
----
-
-# Confetti Skill
-
-Fire confetti to celebrate!
-
-## Usage
-
-When the user says "celebrate", "confetti", or "party", run:
-
-\`\`\`bash
-~/.local/bin/confetti
-\`\`\`
-```
-
-### Scripts
-
-```bash
-#!/bin/bash
-# celebrate.sh - A script to run after successful operations
-
-if [ $? -eq 0 ]; then
-    ~/.local/bin/confetti -d 2 &
-fi
-```
-
-## Automation
-
-### Apple shortcuts
-
-Create a Shortcut with the "Run Shell Script" action:
-
-```bash
-~/.local/bin/confetti
-```
-
-Any CLI flags work in the script:
-
-```bash
-~/.local/bin/confetti -p intense -d 3
-```
-
-### AppleScript
-
-```applescript
-do shell script "~/.local/bin/confetti &"
-```
-
-With a preset:
-
-```applescript
-do shell script "~/.local/bin/confetti -p snow &"
-```
-
-### Automator
-
-Add a "Run Shell Script" action to any workflow:
-
-```bash
-~/.local/bin/confetti
-```
-
-## AI agent instructions
-
-> For AI coding agents (Claude Code, Gemini CLI, Copilot, etc.). Install confetti, then walk the user through setup as a wizard.
-
-### Step 1: Install
-
-```bash
-# Homebrew (preferred)
-brew install gradigit/tap/confetti
-
-# Or direct download
-curl -sL https://github.com/gradigit/confetti/releases/latest/download/confetti-1.4.0.tar.gz | tar xz
-mkdir -p ~/.local/bin && mv confetti ~/.local/bin/
-```
-
-Verify: `confetti --version` should print `confetti 1.4.0`.
-
-### Step 2: Setup wizard
-
-Ask the user these three questions to configure their setup. Apply answers to `~/.claude/settings.json` (Claude Code) or the equivalent hook system for other agents.
-
-**Q1: "Which confetti effect do you want when I finish a task?"**
-
-| Option | Description |
-|--------|-------------|
-| `default` (recommended) | Confetti cannons from both corners |
-| `subtle` | Fewer particles, understated |
-| `intense` | More particles, bigger burst |
-| `fireworks` | Fast explosive burst with heavy gravity |
-| `pop` | Small burst from the mouse cursor: less distracting, still noticeable |
-| `snow` | Gentle falling snow |
-| `blizzard` | Interactive snow that piles up (heavier on GPU) |
-| None | No effect |
-
-Apply to the **Stop** hook.
-
-**Q2: "Which effect do you want when I ask for your permission?"**
-
-| Option | Description |
-|--------|-------------|
-| `snow` (recommended) | Gentle ambient snow while you review |
-| `blizzard` | Snow piles up while you review, sweep it with your mouse. Recommended if you don't mind a slightly heavier effect. |
-| `subtle` | Understated confetti |
-| None | No effect |
-
-Apply to the **PermissionRequest** hook.
-
-**Q3: "Want confetti in any other situations?"**
-
-Suggest these options and let the user pick any combination:
-
-- **Long-running commands** (recommended) — confetti when a terminal command takes over 30 seconds. Add to `.zshrc`:
-
-  ```bash
-  autoload -Uz add-zsh-hook
-
-  __confetti_preexec() { __cmd_start=$EPOCHSECONDS }
-  __confetti_precmd() {
-    if [[ -n $__cmd_start ]] && (( EPOCHSECONDS - __cmd_start >= 30 )); then
-      (~/.local/bin/confetti &) 2>/dev/null
-    fi
-    unset __cmd_start
-  }
-
-  add-zsh-hook preexec __confetti_preexec
-  add-zsh-hook precmd __confetti_precmd
-  ```
-
-- **Git push** — add `alias gpush='git push && confetti'` to `.zshrc`
-- **Builds** — add `alias cbuild='swift build && confetti'` to `.zshrc`
-
-### Hook format (Claude Code)
-
-Install the hook script, then point both hooks at it with the user's presets as the second argument (omit it for the defaults: cannons on Stop, `snow` on PermissionRequest):
-
-```bash
-mkdir -p ~/.claude/hooks
-curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
-chmod +x ~/.claude/hooks/confetti_hook.py
-```
-
-Hooks go in `~/.claude/settings.json` (merge with any existing hooks; don't replace them):
-
-```json
-{
-  "hooks": {
-    "Stop": [
-      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py stop <preset>" }] }
-    ],
-    "PermissionRequest": [
-      { "hooks": [{ "type": "command", "command": "~/.claude/hooks/confetti_hook.py permission <preset>" }] }
-    ]
-  }
-}
-```
-
-The script skips headless/SDK sessions, subagents and turns under 30 seconds, plays one burst at a time, and starts effects through launchd so they outlive the hook. See [Hooks](#hooks).
-
-### Step 3: Test
-
-Run `confetti` to verify installation. It exits on its own after the particles fade.
-
-## Architecture
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                    ConfettiController                         │
-│  - Manages windows, bursts and emitters across screens       │
-│  - Routes to CA or SpriteKit based on emission style         │
-└────────────────┬─────────────────────┬───────────────────────┘
-                 │                     │
-    ┌────────────▼────────────┐  ┌─────▼───────────────────┐
-    │  Confetti Path (CA)     │  │  Blizzard Path (SK)      │
-    │                         │  │                          │
-    │  ConfettiWindow         │  │  BlizzardWindow          │
-    │  EmitterBurst (cannons) │  │  BlizzardScene           │
-    │  BurstParameters        │  │  BlizzardSessionLayer(s) │
-    │  ConfettiEmitter (snow) │  │                          │
-    │                         │  │  HeightMap               │
-    └─────────────────────────┘  │  SKView + physics        │
-                                 └──────────┬───────────────┘
-                                            │
-                              ┌─────────────▼──────────────┐
-                              │  BlizzardCoordinator (CLI)  │
-                              │  - PID file singleton       │
-                              │  - DNC escalation IPC       │
-                              │  - TranscriptWatcher(s)     │
-                              └─────────────────────────────┘
-```
-
-## Performance
-
-Confetti runs in Core Animation's `CAEmitterLayer`: the CPU sets up the cannons, then the system's render server simulates and draws every particle, with no per-frame work in the app. The drag, sway and fade come from the emitter's built-in behaviors (`CAEmitterBehavior`), and the paper flip from its sprite-sheet frames: each piece plays a flip strip from a random starting frame. Both are undocumented Core Animation APIs looked up at runtime; if a future macOS removes them, confetti falls back to 3D tumbling or the plain 1.2.0 emitter. The process exits on a precise timer the moment the last particle is gone. Blizzard is the exception since it needs SpriteKit for per-particle physics and pile interaction. Heavier, but still 60 FPS.
-
-- Particle images are drawn per colour and shape at the display's pixel scale
-- 1.3.0 animated one Core Animation layer per particle instead. That kept the app idle but cost the compositor more: with three displays attached it ran ~12 fps below the emitter. 1.3.1 went back to the emitter; 1.3.2 restored the per-piece flip inside it. Details in `research/2026-11-20-confetti-engine-ab.md`
-- `Prototypes/MetalConfetti/fps-ab.sh` measures real on-screen frame rate between builds
-
-### Benchmark results
-
-Run `swift build -c release --product benchmark && .build/release/benchmark` to reproduce.
-
-MacBook Air 13" with Apple M4 (10 cores, 24 GB):
-
-| Operation | Median | p95 | Min | Stddev |
-|---|---|---|---|---|
-| Full fire cycle (1 screen) | 23.28 ms | 28.96 ms | 20.24 ms | 2.58 ms |
-| Emitter creation (9 cells) | 13.09 us | 16.03 us | 12.47 us | 1.23 us |
-| Emitter creation (4 cells) | 6.32 us | 7.66 us | 6.14 us | 360.9 ns |
-| Controller init | 38.2 ns | 40.7 ns | 37.9 ns | 0.7 ns |
-| Config creation | 37.7 ns | 38.9 ns | 36.6 ns | 0.5 ns |
-| Particle count estimate | 8.5 ns | 9.2 ns | 8.1 ns | 0.4 ns |
-| Cell count | 7.0 ns | 7.3 ns | 6.9 ns | 0.1 ns |
-
-### Visual benchmark (5 runs)
-
-| Metric | Value |
-|---|---|
-| fire() latency (median) | 2.56 ms |
-| fire() latency (cold start) | 83.27 ms |
-| Average FPS | 60.0 +/- 0.1 |
-| 1% low FPS | 60.0 |
-| Min FPS (worst run) | 30.0 |
-| Dropped frames | 1 / 944 (0.1%) |
-
-First fire() call takes ~83 ms (window creation + initial `CATransaction` flush). After that, ~2.5 ms. One dropped frame out of 944, during window creation on the first run. Runs 2-5 had zero drops at 60 FPS.
-
-### Preset overview
-
-| Preset | Cells | Emitters | Particles | Lifetime | Style |
-|---|---|---|---|---|---|
-| default | 24 | 2 | 288 | 4.5s | cannons |
-| subtle | 24 | 2 | 108 | 3.5s | cannons |
-| intense | 24 | 2 | 576 | 5.0s | cannons |
-| snow | 2 | 1 | 1 | 7.0s | curtain |
-| blizzard | - | - | ~8/sec | until done | blizzard (SpriteKit) |
-| fireworks | 24 | 2 | 720 | 3.0s | cannons |
-
-*Particles = birthRate x cells x emitters x 0.15s emission duration.*
-
-### Texture memory
-
-| Shape | Size | Bytes |
-|---|---|---|
-| rectangle | 14x7 | 392 |
-| triangle | 10x10 | 400 |
-| circle | 8x8 | 256 |
-| **Total** | | **1,048** |
-
-*Textures are created once and reused across all emitters.*
-
-### Runtime
-
-- ~288 particles per burst (default preset)
-- ~12 MB peak memory
-- Under 10% CPU during animation
-- 60 FPS with under 0.2% dropped frames
+Priority: defaults < config file < preset < CLI flags.
+
+## More
+
+- **[Shell, Raycast, Shortcuts and more](docs/automation.md)**: a pop when a long terminal command finishes (zsh and fish), aliases, a Claude Code skill, AppleScript.
+- **[Swift package](docs/swift.md)**: `ConfettiKit` for your own app, including the pop, the snow cannon and the toast.
+- **[How it works](docs/architecture.md)**: the emitter engine, performance numbers, project layout.
+- **[Blizzard](docs/blizzard.md)**: the interactive snow pile and its multi-session mode.
+
+## Agent install steps
+
+> For AI coding agents installing confetti for a user. Run each step, check its result, and stop to ask if a check fails.
+
+1. **Install the binary.**
+   ```bash
+   brew install gradigit/tap/confetti
+   confetti --version
+   ```
+   Expect `confetti 1.5.0` or later. Without Homebrew, use the download in [Install](#install).
+
+2. **Show the user what it looks like** (each exits on its own in a few seconds):
+   ```bash
+   confetti -p pop && confetti -p flurry
+   ```
+
+3. **Ask the user**, one question at a time:
+   - "When I finish a task: a **pop** at your cursor (recommended), the full **cannons** (`default`, `subtle`, `intense`, `fireworks`), or nothing?"
+   - "When I need you (a question or a permission): a little **snow** at your cursor (`flurry`, recommended), `snow` from the top edge, `blizzard` (heavier), or nothing?"
+   - "Do you also want the **toast** from the notch that says what happened and takes you back to the session when clicked? It's experimental."
+
+4. **Install the hook script.**
+   ```bash
+   mkdir -p ~/.claude/hooks
+   curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
+   chmod +x ~/.claude/hooks/confetti_hook.py
+   echo '{}' | ~/.claude/hooks/confetti_hook.py stop; echo "exit $?"
+   ```
+   Expect `exit 0` and nothing else.
+
+5. **Back up and merge the hooks** into `~/.claude/settings.json`. Set `STOP`, `WAIT` and `TOAST` from the answers (`STOP=""` for the cannons, `TOAST=""` for no toast; leave out a hook the user doesn't want). This adds only missing entries and leaves every existing hook alone:
+   ```bash
+   cp ~/.claude/settings.json ~/.claude/settings.json.bak 2>/dev/null
+   STOP=pop WAIT=flurry TOAST=--toast python3 - <<'EOF'
+   import json, os
+   p = os.path.expanduser("~/.claude/settings.json")
+   s = json.load(open(p)) if os.path.exists(p) else {}
+   h = "~/.claude/hooks/confetti_hook.py"
+   stop, wait, toast = (os.environ[k] for k in ("STOP", "WAIT", "TOAST"))
+   want = {
+       "Stop": (None, f"{h} stop {stop} {toast}"),
+       "PermissionRequest": (None, f"{h} permission {wait} {toast}"),
+       "PreToolUse": ("AskUserQuestion", f"{h} question {wait} {toast}"),
+   }
+   hooks = s.setdefault("hooks", {})
+   for event, (matcher, cmd) in want.items():
+       groups = hooks.setdefault(event, [])
+       if any("confetti_hook.py" in x.get("command", "") for g in groups for x in g.get("hooks", [])):
+           continue
+       group = {"hooks": [{"type": "command", "command": " ".join(cmd.split())}]}
+       if matcher:
+           group["matcher"] = matcher
+       groups.append(group)
+   json.dump(s, open(p, "w"), indent=2)
+   print(json.dumps({k: hooks[k] for k in want}, indent=2))
+   EOF
+   ```
+   Show the user the printed hooks.
+
+6. **Done.** Hooks are read when a session starts, so the effects begin in the next Claude Code session. A turn has to take 30 seconds or more before Stop pops.
+
+Optional extras to offer: [a pop when a long terminal command finishes](docs/automation.md#when-a-long-command-finishes) (zsh or fish).
 
 ## Development
 
-### Build
-
 ```bash
-swift build              # Debug build
-swift build -c release   # Release build
+swift build              # debug build
+swift build -c release   # release build
+swift test               # tests (needs Xcode)
 ```
 
-### Test
-
-```bash
-swift test               # Run all tests (requires Xcode)
-```
-
-### Project structure
-
-```
-confetti/
-├── Package.swift
-├── Sources/
-│   ├── ConfettiKit/      # Reusable library
-│   │   ├── ConfettiConfig.swift
-│   │   ├── ConfettiEmitter.swift
-│   │   ├── ConfettiWindow.swift
-│   │   ├── ConfettiController.swift
-│   │   ├── BlizzardScene.swift
-│   │   ├── BlizzardWindow.swift
-│   │   ├── BlizzardSessionStyle.swift
-│   │   └── HeightMap.swift
-│   ├── confetti/         # CLI executable
-│   │   ├── main.swift
-│   │   ├── ConfigFile.swift
-│   │   ├── BlizzardCoordinator.swift
-│   │   └── TranscriptWatcher.swift
-│   └── benchmark/        # Performance benchmarks
-│       └── main.swift
-└── Tests/
-    └── ConfettiKitTests/
-        ├── ConfettiConfigTests.swift
-        ├── ConfettiEmitterTests.swift
-        ├── ConfettiControllerTests.swift
-        └── PerformanceTests.swift
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Contributions welcome: open an issue or a pull request.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT, see [LICENSE](LICENSE).
 
 ## Acknowledgments
 
-- Inspired by [Raycast's confetti](https://raycast.com)
-- Built with Core Animation's `CAEmitterLayer` and SpriteKit
-- [NSHipster's CAEmitterLayer writeup](https://nshipster.com/caemitterlayer/) was a useful reference
-
+- Inspired by [Raycast's confetti](https://raycast.com), which only fires on one display, needs Raycast, and is closed source. This is standalone, multi-monitor and MIT licensed.
+- Built on Core Animation's `CAEmitterLayer`, with SpriteKit for blizzard.
+- [NSHipster's CAEmitterLayer writeup](https://nshipster.com/caemitterlayer/) was a useful reference.

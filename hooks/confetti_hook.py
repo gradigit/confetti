@@ -9,9 +9,10 @@
 Presets default to the cannons (`stop`) and `flurry` (`permission`, `question`: snow around the
 cursor). `--toast` (experimental; `--popup` also works) adds a toast at the top of the screen that
 grows out of the notch: "Claude finished" with the first line of the reply, or the question / the
-command waiting for permission. Clicking it jumps to that exact session (the cmux workspace and
-pane when running in cmux, otherwise the terminal app). When a reply ends with a question, Stop
-shows the waiting toast + snow instead of the pop. Install:
+command waiting for permission. Clicking it brings that session back: the exact tab and split in
+Ghostty (found by the session's tty, via Ghostty's AppleScript); other terminals are brought to the
+front. When a reply ends with a question, Stop shows the waiting toast + snow instead of the pop.
+Install:
 
     mkdir -p ~/.claude/hooks
     curl -fsSL https://raw.githubusercontent.com/gradigit/confetti/main/hooks/confetti_hook.py -o ~/.claude/hooks/confetti_hook.py
@@ -119,7 +120,9 @@ def start_job(label, args):
     path = os.path.join(JOB_DIR, label + ".plist")
     subprocess.run(["launchctl", "remove", label], capture_output=True)
     with open(path, "wb") as f:   # plistlib escapes paths with & or < safely
-        plistlib.dump({"Label": label, "ProgramArguments": args, "RunAtLoad": True, "KeepAlive": False}, f)
+        # AbandonProcessGroup: launchd would otherwise kill the toast's click command when confetti exits
+        plistlib.dump({"Label": label, "ProgramArguments": args, "RunAtLoad": True, "KeepAlive": False,
+                       "AbandonProcessGroup": True}, f)
     subprocess.run(["launchctl", "load", path], capture_output=True)
 
 
@@ -163,14 +166,44 @@ def project(event):
     return os.path.basename(cwd.rstrip("/")) or None
 
 
+GHOSTTY = "com.mitchellh.ghostty"
+
+
+def session_tty():
+    """Terminal device of the Claude Code session. Hooks have no tty, so walk up the parent
+    processes to the first one that has one."""
+    pid = os.getppid()
+    for _ in range(10):
+        if pid <= 1:
+            return None
+        try:
+            out = subprocess.run(["ps", "-o", "ppid=,tty=", "-p", str(pid)],
+                                 capture_output=True, text=True, timeout=2).stdout.split()
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if len(out) < 2:
+            return None
+        if re.fullmatch(r"ttys?\d+", out[1]):
+            return "/dev/" + out[1]
+        pid = int(out[0])
+    return None
+
+
 def click_command():
     """Shell command that brings back this exact session: the cmux workspace + pane when running in
-    cmux, otherwise the terminal app."""
+    cmux, the exact Ghostty tab/split (by tty, via AppleScript), otherwise the terminal app."""
     cmux = os.environ.get("CMUX_BUNDLED_CLI_PATH") or os.environ.get("CMUX_CLAUDE_HOOK_CMUX_BIN")
     ws = os.environ.get("CMUX_WORKSPACE_ID")
     panel = os.environ.get("CMUX_PANEL_ID") or os.environ.get("CMUX_SURFACE_ID")
     bundle = os.environ.get("__CFBundleIdentifier") or TERMINALS.get(os.environ.get("TERM_PROGRAM", ""))
     parts = []
+    tty = session_tty() if bundle == GHOSTTY else None
+    if tty:
+        # `focus` selects the terminal's tab and split and raises its window; `activate` brings
+        # Ghostty to the front. Older Ghostty builds have no AppleScript: fall back to open -b.
+        script = (f'tell application id "{GHOSTTY}"\n'
+                  f'focus (first terminal whose tty is "{tty}")\nactivate\nend tell')
+        return f"osascript -e {shlex.quote(script)} >/dev/null 2>&1 || open -b {GHOSTTY}"
     if cmux and ws:
         q = shlex.quote
         parts.append(f"{q(cmux)} select-workspace --workspace {q(ws)} >/dev/null 2>&1")

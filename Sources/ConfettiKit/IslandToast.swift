@@ -78,12 +78,18 @@ struct IslandGeometry {
 
     init(screen: NSScreen, hasSubtitle: Bool) {
         let f = screen.frame
-        let contentH: CGFloat = hasSubtitle ? 60 : 46
         let top = screen.safeAreaInsets.top
         var notchW: CGFloat = 0
         if top > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea {
             notchW = f.width - l.width - r.width
         }
+        self.init(frame: f, topInset: top, notchWidth: notchW,
+                  menuBar: max(f.maxY - screen.visibleFrame.maxY, 0), hasSubtitle: hasSubtitle)
+    }
+
+    /// Geometry from explicit screen measurements (`notchWidth` 0 = no notch).
+    init(frame f: CGRect, topInset top: CGFloat, notchWidth notchW: CGFloat, menuBar: CGFloat, hasSubtitle: Bool) {
+        let contentH: CGFloat = hasSubtitle ? 60 : 46
         notched = notchW > 0
         let w = Self.width
         let margin: CGFloat = 24                     // room for the shadow
@@ -98,7 +104,6 @@ struct IslandGeometry {
             content = CGRect(x: end.minX, y: end.minY, width: w, height: contentH)
         } else {
             // A capsule just under the menu bar
-            let menuBar = max(f.maxY - screen.visibleFrame.maxY, 0)
             let h = contentH
             let gapTop: CGFloat = 8
             windowFrame = CGRect(x: f.midX - w / 2 - margin, y: f.maxY - menuBar - gapTop - h - margin,
@@ -119,7 +124,8 @@ private final class IslandPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-private final class IslandView: NSView {
+/// Internal (not private) so offscreen renderers can host its layer, e.g. the launch-video renderer.
+final class IslandView: NSView {
     var onClick: (() -> Void)?
     var onHover: ((Bool) -> Void)?
 
